@@ -1,0 +1,42 @@
+# Tenant quota configuration, loaded by config.Load (package config) and
+# shared by the gateway and every limiter strategy. See config/README.md.
+#
+# Schema
+# ------
+# defaults:                 optional block
+#   max_tokens: <int>       completion budget for tenants that don't set one.
+#                           Optional, default 1024. Must be > 0 and <= max_tokens_cap.
+#   max_tokens_cap: <int>   largest max_tokens any tenant may use.
+#                           Optional, default 4096. Must be > 0.
+#
+# tenants:                  required, at least one tenant
+#   <id>:                   map key; must match the X-Tenant-ID header exactly
+#                           (non-empty, no leading/trailing whitespace, unique)
+#     tpm: <int>            tokens per minute, input + output. Required, > 0.
+#     burst: <int>          bucket capacity. Optional, defaults to tpm.
+#                           Must be >= tpm, and >= max_tokens + 256
+#                           (config.MinPromptTokens) so one request with a
+#                           short prompt always fits.
+#     max_tokens: <int>     optional, falls back to defaults.max_tokens.
+#                           Must be > 0 and <= defaults.max_tokens_cap.
+#     tier: <string>        "standard" or "premium". Optional, default "standard".
+#                           No behaviour yet; reserved for priority tiers (#42).
+#
+# Unknown or misspelled fields are rejected.
+
+defaults:
+  max_tokens: 1024
+  max_tokens_cap: 4096
+
+tenants:
+  tenant-small:
+    tpm: 2000
+    max_tokens: 512   # 2000 >= 512 + 256, so one request fits
+
+  tenant-medium:
+    tpm: 10000
+    # burst: 20000    # example override: allow short spikes up to 2x tpm
+
+  tenant-large:
+    tpm: 60000
+    tier: premium
