@@ -1,0 +1,10 @@
+## Notes (hand-written, from inspecting results.csv)
+
+- **First-load cost.** With the model unloaded first, warm-up #1 had load_duration 1055.6 ms and a total of 1806.2 ms. Warm-up #2 took 272.1 ms in total. No measured request reloaded the model, and `/api/ps` shows the whole model in GPU memory (size_vram = size = 483624221 bytes).
+- **Early stops are rare.** Only native in=50/max=1024 stopped early: 2 of 5 requests ended at 461 and 505 tokens (`stop`). Every other request, including all streaming ones, hit max_tokens, so the output limits really were exercised.
+- **Decode rate drops with context length.** Streaming median decode is 91.4–97.4 tok/s at ~74 input tokens and 76.2–84.2 tok/s at ~2324. The native timings show the same pattern (89.7–99.4 vs 80.3–82.4). The overall median (87.47 tok/s) mixes these together. A mock that needs more fidelity could make decode rate depend on context length.
+- **Run-to-run variance hits both APIs at once.** In in=500/max=256, streaming decode ranged 70.2–95.1 tok/s and native 67.0–95.7 tok/s, with reps 1–3 slow and reps 4–5 fast on both. That points to the machine (a fanless MacBook Air, so thermal throttling or background load is possible but not verified), not the endpoint. The one flagged TTFT outlier is in=500/max=64 rep 1: 362.1 ms vs a 185.1 ms median.
+- **Input sizes overshoot the targets.** The prompts came out at ~74 / ~599 / ~2324 tokens, not 50 / 500 / 2000: the chat template adds tokens and the per-sentence token estimate was low. The fits use the actual counts, so they are unaffected.
+- **Client vs. server agree.** The client-side TTFT fit (a = 11.274 ms, b = 0.33489 ms/token) is close to the server-side prompt_eval fit (a = 8.572 ms, b = 0.32323 ms/token). The difference (about 3 ms of fixed cost plus a few % on the slope) is HTTP, templating and streaming overhead.
+- **Reading P90 for rates.** For TTFT, P90 is the slow tail. For decode and prefill rates (tok/s), P90 is the *fast* tail; the slow tail would be P10.
+- **n = 5 per cell**, so P90 is interpolated between the top two samples and is only indicative.

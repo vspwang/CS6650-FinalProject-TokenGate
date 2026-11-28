@@ -1,0 +1,28 @@
+[
+  {
+    "api": "native",
+    "input_tokens": 74,
+    "output_tokens": 16,
+    "total_s": 1.8062123749987222,
+    "stop_reason": "length",
+    "load_s": 1.055566542,
+    "prompt_eval_s": 0.622018,
+    "eval_s": 0.121138,
+    "server_total_s": 1.801416375,
+    "prefill_tps": 118.96761830043505,
+    "decode_tps": 132.08076738925854
+  },
+  {
+    "api": "native",
+    "input_tokens": 75,
+    "output_tokens": 16,
+    "total_s": 0.2720870419871062,
+    "stop_reason": "length",
+    "load_s": 0.000793583,
+    "prompt_eval_s": 0.132416,
+    "eval_s": 0.132062999,
+    "server_total_s": 0.267880458,
+    "prefill_tps": 566.3968100531657,
+    "decode_tps": 121.15429848749687
+  }
+]
