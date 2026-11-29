@@ -24,10 +24,11 @@ const (
 	DefaultMaxTokensCap int64 = 4096
 
 	// MinPromptTokens is the prompt headroom a tenant's bucket must hold on
-	// top of max_tokens. A tenant whose burst is below max_tokens +
-	// MinPromptTokens could never admit even one request with a short
-	// prompt, so the loader rejects it.
-	MinPromptTokens int64 = 256
+	// top of max_tokens. It is the median prompt length in the BurstGPT
+	// trace. A tenant whose burst is below max_tokens + MinPromptTokens
+	// could never admit even a median-length request, so the loader
+	// rejects it.
+	MinPromptTokens int64 = 262
 )
 
 // Tier is a tenant's priority tier. It has no behaviour yet; it is reserved

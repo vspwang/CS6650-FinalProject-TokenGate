@@ -14,7 +14,7 @@
 #                           (non-empty, no leading/trailing whitespace, unique)
 #     tpm: <int>            tokens per minute, input + output. Required, > 0.
 #     burst: <int>          bucket capacity. Optional, defaults to tpm.
-#                           Must be >= tpm, and >= max_tokens + 256
+#                           Must be >= tpm, and >= max_tokens + 262
 #                           (config.MinPromptTokens) so one request with a
 #                           short prompt always fits.
 #     max_tokens: <int>     optional, falls back to defaults.max_tokens.
@@ -31,7 +31,7 @@ defaults:
 tenants:
   tenant-small:
     tpm: 2000
-    max_tokens: 512   # 2000 >= 512 + 256, so one request fits
+    max_tokens: 512   # 2000 >= 512 + 262, so one request fits
 
   tenant-medium:
     tpm: 10000
