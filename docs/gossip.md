@@ -22,18 +22,17 @@ Strategy C limits each tenant's tokens per minute **without Redis**. The quota i
 **Note on "lease":** the GitHub issues use "lease" for a node's share of the quota (holder share here). The proposal's "leases" are the short loans in §4. This doc avoids the word.
 
 ## 2. How a tenant's quota is split
-- A tenant has burst B and refill rate Q (its TPM). One request reserves about **n = prompt + `max_tokens`** (1,286 tokens with the draft defaults: 262 + 1,024).
-- **Holders:** an even split B/N is often smaller than one request (the 5,000-TPM tenant gets 1,000 per node at N = 5). So each tenant is held by only **k nodes**:
+- A tenant has burst B and refill rate Q (its TPM). One request reserves about **n = prompt + `max_tokens`** (1,286 tokens with the defaults: 262 + 1,024).
+- **Holders:** an even split B/N is often smaller than one request (tenant-small, 2,000 TPM with `max_tokens` 512, would get 400 per node at N = 5, less than its 774-token request). So each tenant is held by only **k nodes**:
   - k = clamp(⌊B / n⌋, 1, N);
   - each holder gets capacity B / k and refill Q / k, rounded down, so the shares never add up to more than the quota;
   - which k nodes: the k highest scores of a hash of (tenant, node ID). Every node computes the same set from the same node list, with no messages.
 
-| Tenant (draft config) | TPM = burst | k at N = 5 | k at N = 10 | Holder capacity at N = 5 |
+| Tenant (`config/tenants.yaml`) | TPM = burst | `max_tokens` | k at N = 5 / 10 | Holder capacity at N = 5 / 10 |
 |---|---|---|---|---|
-| large | 60,000 | 5 | 10 | 12,000 |
-| medium | 20,000 | 5 | 10 | 4,000 |
-| small | 5,000 | 3 | 3 | 1,666.666 |
-| tiny (`max_tokens` 256) | 1,000 | 1 | 1 | 1,000 |
+| tenant-small | 2,000 | 512 | 2 / 2 | 1,000 / 1,000 |
+| tenant-medium | 10,000 | 1,024 (default) | 5 / 7 | 2,000 / 1,428.571 |
+| tenant-large | 60,000 | 1,024 (default) | 5 / 10 | 12,000 / 6,000 |
 
 - **Big tenants are split over every node.** Small ones live on a few nodes, and other nodes fetch from them.
 - **All amounts are integers in milli-tokens**, so rounding never creates tokens.
@@ -56,9 +55,9 @@ Reconcile(tenant, reserved, actual)
 
 ## 4. Borrow and return
 Two ways to get tokens from another node:
-1. **`take`** (the main one): exactly n tokens for one request. This is what makes small tenants work: in simulation, the 1,000-TPM tenant's false rejections at N = 10 dropped from 74.4% to 0.0% once `take` existed.
+1. **`take`** (the main one): exactly n tokens for one request. This is what makes small tenants work: in simulation (C's own test tenants), a tenant held by one node had 74.4% false rejections at N = 10 without `take` and 0.0% with it.
 2. **Loans** (what the proposal calls "leases"):
-   - **When:** after 2 `take`s for one tenant within one TTL, a node also asks a holder for a loan of 2 × n_max tokens, all or nothing (n_max = one normal reservation: prompt + the tenant's `max_tokens`, 1,286 with the draft config).
+   - **When:** after 2 `take`s for one tenant within one TTL, a node also asks a holder for a loan of 2 × n_max tokens, all or nothing (n_max = one normal reservation: prompt + the tenant's `max_tokens`: 1,286 with the default `max_tokens`, 774 for tenant-small).
    - **The lender:** lends only from its own share, keeping one request's worth in reserve, and never re-lends borrowed tokens.
    - **The borrower:** uses the loan only until **TTL = 2 s** on its own clock, then returns what is left.
    - **The lender's side:** takes the capacity back at **TTL × 1.1 = 2.2 s**, even if the return message is lost. The 10% margin covers clocks running at slightly different rates. Clocks don't need to be synchronized.
@@ -73,7 +72,7 @@ Two ways to get tokens from another node:
 | Message | From → to | Purpose |
 |---|---|---|
 | `take_req` / `take_resp` | requester → holder → requester | n tokens for one request |
-| `settle` | non-holder → holder | refund or extra charge after the response |
+| `settle` | requester → holder | refund or extra charge after the response; also sends back a late grant (+n) |
 | `loan_req` / `loan_grant` | borrower → holder → borrower | a 2 s loan |
 | `loan_return` | borrower → lender | return what is left of a loan |
 
@@ -85,18 +84,17 @@ Two ways to get tokens from another node:
 
 | Event | What happens | Overshoot | False rejections | Recovery |
 |---|---|---|---|---|
-| **Cold start** (whole cluster) | every node starts with **empty** buckets and refills at its rate; with N > 1 it also waits the 2.2 s quarantine | none | high until the buckets fill: about B / TPM, **1 minute** with burst = TPM | start measuring after a ~1 min warm-up |
+| **Cold start** (whole cluster) | every node starts with **empty** buckets and refills at its rate; with N > 1 it also waits the 2.2 s quarantine | none | high until the buckets fill: about B / TPM, **1 minute** with burst = TPM | the buckets fill in about 1 minute; the team's ~1 min warm-up before measuring covers it |
 | **Join** (a listed node starts late) | it joins via `SEEDS`; its shares start empty | none | its tenants run on the other holders' shares until its own fill | refill time |
 | **New node** (not in the list) | not supported at runtime: a new N means a new config and a new run | — | — | — |
 | **Graceful leave** (`docker stop`, SIGTERM) | C announces a leave (since 2026-11-26, D70); the others stop asking it within about 0.5 s | none | its share is idle until it restarts, as for a crash | as for a crash |
-| **Crash** | its shares sit idle: **1/k** of each tenant it holds (20% of the large tenant at N = 5; 100% of the tiny tenant if it's that tenant's holder). Loans it lent are used by their borrowers until they expire (≤ 2 s); loans it borrowed come back to their lenders after 2.2 s (measured 2.20 s, live test). Its in-flight requests are never reconciled (tokens lost) | none | requests needing its shares; each request that asks it first loses one 10 ms attempt, until memberlist marks it dead (5–8 s on laptop, LAN preset), then it's asked last | only by restarting it |
+| **Crash** | its shares sit idle: **1/k** of each tenant it holds (20% of tenant-large at N = 5; 50% of tenant-small if it's one of its 2 holders). Loans it lent are used by their borrowers until they expire (≤ 2 s); loans it borrowed come back to their lenders after 2.2 s (measured 2.20 s, live test). Its in-flight requests are never reconciled (tokens lost) | none | requests needing its shares; each request that asks it first loses one 10 ms attempt, until memberlist marks it dead (5–8 s on laptop, LAN preset), then it's asked last | only by restarting it |
 | **Restart** | new epoch (replies meant for the old boot are dropped); empty buckets; a **2.2 s quarantine** before it spends its own share, and its bucket only starts refilling when the quarantine ends (D68), so every loan it gave before the crash has expired before it holds any tokens again. It can still `take` from other holders during quarantine | none | its own share is unusable for 2.2 s, then refills from 0 starting at the quarantine's end | it rejoins through its seeds at boot. On the laptop, a restart at the **same address** was back within 1 s; a restart at a **new port** wasn't back 1 s later, probably because the others still listed the old address. Until it has rejoined, its own requests that need a `take` are rejected. Own share usable after 2.2 s (measured 2.20 s), then refill; it serves peers' `take`s again after the quarantine (live test) |
 | **Partition** | each side admits only from the holders and loans it can reach. Loans across the cut expire normally; refunds across the cut are lost (safe) | **none**: the sides' shares add up to at most the quota | a side with **no holder** of a tenant rejects all of that tenant's requests it receives (after up to 20 ms). A side with fewer holders than its share of traffic rejects more | after the heal, once membership merges again: every node re-joins its seeds every 5 s, so expect up to about 5 s. Until then a node refuses to send to peers memberlist declared dead |
 
-**Partition example:** N = 5 cut into {3 nodes | 2 nodes}, with the load balancer still reaching both sides. (Reasoning first; since then predicted in simulation and rehearsed on laptop Docker, see below.)
-- **Large tenant (k = 5):** 60% of the quota on one side, 40% on the other. Round-robin sends 60% / 40% of the traffic, so it's balanced.
-- **Small tenant (k = 3):** its 3 holders land on the sides by hash. If they are split 3 | 0, the 2-node side rejects all of its traffic (40%).
-- **Tiny tenant (k = 1):** the side without its holder rejects all of its traffic there. This is the worst case for #36.
+**Partition example:** N = 5 cut into {3 nodes | 2 nodes}, with the load balancer still reaching both sides. (Reasoning first; since then predicted in simulation and rehearsed on laptop Docker with C's own test tenants, see below.)
+- **tenant-large and tenant-medium (k = 5):** 60% of the quota on one side, 40% on the other. Round-robin sends 60% / 40% of the traffic, so it's balanced.
+- **tenant-small (k = 2):** its 2 holders land on the sides by hash. Split 1 | 1, each side has half the quota while the 3-node side gets 60% of the traffic, so that side rejects more. If both holders are on one side, the other side rejects all of tenant-small's traffic there. No sample tenant has k = 1, so this is the worst case for #36: a side holds none of a tenant's holders only if both are on the other side.
 
 **Why there is no overshoot:** for every tenant, the capacity of all holder shares (outside quarantine) plus all live loans never exceeds the burst. Admissions are bounded like one global bucket: at most burst + refill × window + refunds. This holds in every case above, as long as clock rates differ by less than 10%.
 - **Simulation evidence:** 1,000 simulated runs with message loss, duplicates, delay, partitions and crash/restart, with and without loans: 0 violations. Six deliberately broken versions are all caught.
@@ -109,13 +107,13 @@ Two ways to get tokens from another node:
 ## 7. What C needs from the cluster
 - **Environment, per gateway:** `NODE_ID` (unique), `NODES` (the full list, the same everywhere), `SEEDS` (one or two `host:7946`).
 - **Network:** port 7946 open between gateways on UDP **and** TCP, and a fixed IP per gateway.
-- **Stopping:** a `stop_grace_period` of at least 6 s, so a stopped gateway can announce its leave before it exits (a `docker kill` is still a crash).
-- **Config:** the same `config/tenants.yaml` (#4's loader) on every gateway, with per-tenant `max_tokens`; C's own settings (node list, seeds, timeouts) are environment variables, because the loader rejects unknown keys. A tenant whose burst can't hold one normal request is refused at startup.
-- **Partitions for experiments:** Toxiproxy can't cut UDP. The exact method is still to be agreed (#30). Issue #30 currently names `docker network disconnect`, but on one shared network that cuts a gateway off from everything. Suggested instead: `iptables` DROP rules between the two groups' IPs (needs `cap_add: NET_ADMIN` and `iptables` in the image), so both sides keep serving traffic. A script for that (cut, heal, status) is written and was tested on a C-only 5-container Docker setup; it is offered to #30.
+- **Stopping:** nothing to set. Docker's default stop grace (10 s) is enough for a stopped gateway to announce its leave before it exits: C's `Close` takes 0.5 s, and at most about 2 s with unreachable seeds. If the gateway drains first, the grace has to cover the drain too. A `docker kill` is still a crash.
+- **Config:** the same `config/tenants.yaml` (#4's loader) on every gateway, with per-tenant `max_tokens`; C's own settings (node list, seeds, timeouts) are environment variables, because the loader rejects unknown keys. C accepts every file the loader accepts: both need burst ≥ `max_tokens` + 262 (`config.MinPromptTokens`), the same check. Once C is in the team module, the adapter reads `config.MinPromptTokens` directly.
+- **Partitions for experiments:** nothing to add to the gateways. Toxiproxy can't cut UDP, and on one shared Compose network `docker network disconnect` cuts a gateway off from everything, so neither side keeps serving. C's script (cut, heal, status) adds `iptables` DROP rules between the two groups' IPs from a small helper container that shares each gateway's network (`docker run --network container:<gateway> --cap-add NET_ADMIN`), so the gateways need no extra capability and no `iptables` in their image; it only needs the Docker access the #30 harness already uses for `docker kill`. Tested on a C-only 5-container Docker setup (both sides kept serving); offered to #30.
 
-## 8. Questions for the team review
-1. **#2 (answered 2026-11-27: `Reserve` returns `bool`):** C's adapter returns `(false, nil)` for every rejection, including a peer that doesn't answer in time, and an error only when it can't run, so `--on-limiter-error` never turns a C rejection into an admit. The two `TODO(team)` items in `limiter.go`: C implements `io.Closer` (it must leave the cluster on shutdown); if each package exposes `New(cfg *config.Config, ...)`, C renames its node layer's `New`. Is that fine with everyone?
-2. **#4 / #7:** #4's loader keeps per-tenant `max_tokens` (settled 2026-11-26); #7 should reserve at most prompt + that tenant's `max_tokens`. A request bigger than one holder's share is rejected by C only.
-3. **#14:** one test factory per strategy. C starts every boot empty, so its test factory starts full.
-4. **#34:** is a killed gateway restarted during the run? C's recovery depends on it.
-5. **Experiments:** a warm-up of about 1 minute before measuring (cold start above). Overshoot measured on admission times can show a tiny false positive for C, so allow a slack of about one refund per window, or time a `take` admission at the holder's grant. Compare with one global bucket's bound (admitted − refunds − rate × window ≤ burst), not with "tokens per 60 s window", which a correct bucket can exceed by up to 2×; and include an idle-then-burst phase, since steady load never fills the buckets (laptop Docker, S15: closest window 0.950 of the bound).
+## 8. How C fits the team's choices
+1. **#2 (`Reserve` returns `bool`):** C returns `(false, nil)` for every rejection, including a peer that doesn't answer in time, and an error only when it can't decide (a closed node, or a context that ends before it decides), so `--on-limiter-error` never turns a C rejection into an admit. The two `TODO(team)` proposals in `limiter.go` are agreed (on this PR): A and B will use `New(cfg *config.Config, ...)` and `io.Closer`, and so will C. C's adapter will be `gossip.New(cfg *config.Config, ...)` and will implement `io.Closer` (it must leave the cluster on shutdown); the node layer's constructor is `NewNode`, so the name is free.
+2. **#3 / #4 / #7:** C reads each tenant's `max_tokens` from #4's loader (in `main` since 2026-11-28) and accepts every file the loader accepts (§7). The API in #48 reserves at most prompt + that tenant's `max_tokens`. A request bigger than one holder's share is rejected by C only (§2).
+3. **#14:** one test factory per strategy. C starts every boot empty, so its test factory starts full. C can take an injected clock, quarantine included: the node layer runs on `Options.Now`, and quarantine is computed from that clock. Quarantine only applies when loans are on, which needs N > 1, so a single node never quarantines. C's #14 factory will expose that clock (built with the adapter; it converts the suite's `func() time.Time`).
+4. **#34:** C works with or without a restart. Either way, the loans it borrowed go back to their lenders after 2.2 s; with a restart, the node can't spend its own share for the 2.2 s quarantine, and its bucket starts refilling from empty when the quarantine ends; without one, 1/k of each tenant it held stays idle (§6). C's section reports whichever #34 runs.
+5. **Experiments:** agreed on this PR: a warm-up of about 1 minute before measuring, and #35's overshoot check against one global bucket's bound (admitted − refunds − rate × window ≤ burst), which a correct bucket meets even when it exceeds "tokens per 60 s window" by up to 2× (laptop Docker, S15: closest window 0.950 of the bound). C's section explains its own effects: the cold start (every node boots empty, so the first minute under-admits, which the warm-up covers), and the `take` timing slack (time a `take` admission at the holder's grant, or allow about one refund per window).
