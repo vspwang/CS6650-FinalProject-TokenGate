@@ -105,22 +105,22 @@ tenants:
 			name: "burst exactly max_tokens + MinPromptTokens",
 			yaml: `
 tenants:
-  a: {tpm: 1280}
+  a: {tpm: 1286}
 `,
 			wantDefaults: Defaults{MaxTokens: 1024, MaxTokensCap: 4096},
 			want: map[string]Tenant{
-				"a": {ID: "a", TPM: 1280, Burst: 1280, MaxTokens: 1024, Tier: TierStandard},
+				"a": {ID: "a", TPM: 1286, Burst: 1286, MaxTokens: 1024, Tier: TierStandard},
 			},
 		},
 		{
 			name: "low tpm made valid by larger burst",
 			yaml: `
 tenants:
-  a: {tpm: 100, burst: 1280}
+  a: {tpm: 100, burst: 1286}
 `,
 			wantDefaults: Defaults{MaxTokens: 1024, MaxTokensCap: 4096},
 			want: map[string]Tenant{
-				"a": {ID: "a", TPM: 100, Burst: 1280, MaxTokens: 1024, Tier: TierStandard},
+				"a": {ID: "a", TPM: 100, Burst: 1286, MaxTokens: 1024, Tier: TierStandard},
 			},
 		},
 	}
@@ -165,11 +165,11 @@ func TestParseInvalid(t *testing.T) {
 
 		{"burst below tpm", "tenants:\n  a: {tpm: 5000, burst: 4999}\n", []string{`tenants."a": burst (4999) must be >= tpm (5000)`}},
 		{"defaulted burst cannot fit request", "tenants:\n  a: {tpm: 1000}\n",
-			[]string{`tenants."a"`, "burst (defaulted to tpm) 1000 cannot fit one request", "= 1280"}},
-		{"explicit burst cannot fit request", "tenants:\n  a: {tpm: 500, burst: 1279}\n",
-			[]string{"burst 1279 cannot fit one request", "max_tokens (1024) + MinPromptTokens (256) = 1280"}},
+			[]string{`tenants."a"`, "burst (defaulted to tpm) 1000 cannot fit one request", "= 1286"}},
+		{"explicit burst cannot fit request", "tenants:\n  a: {tpm: 500, burst: 1285}\n",
+			[]string{"burst 1285 cannot fit one request", "max_tokens (1024) + MinPromptTokens (262) = 1286"}},
 		{"tenant max_tokens used for fit check", "tenants:\n  a: {tpm: 3000, max_tokens: 4000}\n",
-			[]string{"cannot fit one request", "= 4256"}},
+			[]string{"cannot fit one request", "= 4262"}},
 
 		{"unknown tier", "tenants:\n  a: {tpm: 5000, tier: gold}\n", []string{`tenants."a": unknown tier "gold"`}},
 		{"empty tier", "tenants:\n  a: {tpm: 5000, tier: \"\"}\n", []string{`unknown tier ""`}},

@@ -28,11 +28,11 @@ tenants:               # required, at least one
 |---|---|---|---|
 | `<id>` (map key) | yes | – | Non-empty and unique, with no leading or trailing whitespace; must match `X-Tenant-ID` exactly |
 | `tpm` | yes | – | Integer > 0. Tokens per minute, input + output (the bucket refill rate) |
-| `burst` | no | `tpm` | Integer ≥ `tpm` and ≥ `max_tokens + 256`. Bucket capacity |
+| `burst` | no | `tpm` | Integer ≥ `tpm` and ≥ `max_tokens + 262`. Bucket capacity |
 | `max_tokens` | no | `defaults.max_tokens` | Integer in `(0, defaults.max_tokens_cap]` |
 | `tier` | no | `standard` | `standard` or `premium`. No behaviour yet; reserved for priority tiers (#42) |
 
-The `max_tokens + 256` rule (`config.MinPromptTokens`) means a single request with a short prompt always fits in a full bucket. Without it, a tenant could have a valid-looking quota that rejects every request. If a small tenant fails this check, raise `burst` or lower its `max_tokens`.
+The `max_tokens + 262` rule (`config.MinPromptTokens`) means a single request with a short prompt always fits in a full bucket. Without it, a tenant could have a valid-looking quota that rejects every request. If a small tenant fails this check, raise `burst` or lower its `max_tokens`.
 
 The loader is strict:
 
