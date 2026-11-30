@@ -5,3 +5,5 @@ TokenGate_Proposal.docx
 /bin/
 /deploy/logs/
 /deploy/gateways.n*.yml
+/deploy/prometheus/targets.n*.json
+/deploy/prometheus/targets/*.json

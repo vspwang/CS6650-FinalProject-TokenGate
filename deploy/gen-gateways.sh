@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Writes deploy/gateways.nN.yml (gitignored). cluster.sh calls it on every run.
+# Writes deploy/gateways.nN.yml and deploy/prometheus/targets.nN.json (both gitignored).
+# cluster.sh calls it on every run.
 # Usage: ./deploy/gen-gateways.sh [N...]   (default 5..10, N = 2..10)
 set -euo pipefail
 
@@ -63,6 +64,18 @@ EOF
         ipv4_address: 172.28.0.$((10 + i))
 EOF
     done
+  } >"$out"
+  echo "wrote deploy/$out"
+
+  # Prometheus file_sd targets: the same gw-1..gw-N, at the gateway's /metrics port.
+  out="prometheus/targets.n${n}.json"
+  {
+    printf '[{"targets": ['
+    for ((i = 1; i <= n; i++)); do
+      ((i > 1)) && printf ', '
+      printf '"gw-%d:8080"' "$i"
+    done
+    printf ']}]\n'
   } >"$out"
   echo "wrote deploy/$out"
 }

@@ -1,7 +1,7 @@
 # deploy
 
 Docker Compose cluster: HAProxy load balancer, N gateways (`gw-1` … `gw-N`), Redis, four
-mock workers. Needs only Docker.
+mock workers, Prometheus and Grafana. Needs only Docker.
 
 ## Run
 
@@ -12,6 +12,7 @@ LIMITER=sync   ./deploy/cluster.sh 5 up -d    # strategy B
 LIMITER=gossip ./deploy/cluster.sh 10 up -d   # strategy C, 10 gateways
 ./deploy/cluster.sh 5 ps
 ./deploy/cluster.sh 5 down                    # use the same N as for up
+./deploy/cluster.sh 5 down -v                 # also wipe Prometheus data
 ```
 
 - N is 2–10 (experiments use 5–10). `cluster.sh N <args>` is `docker compose <args>` on
@@ -30,15 +31,34 @@ LIMITER=gossip ./deploy/cluster.sh 10 up -d   # strategy C, 10 gateways
 | HAProxy stats | `localhost:8404/stats` |
 | Redis | `localhost:6379` |
 | Gateway request logs | `deploy/logs/gw-i.jsonl` (gitignored) |
+| Prometheus | `localhost:9090` (targets: `localhost:9090/targets`) |
+| Grafana | `localhost:3000` (no login) |
+
+## Metrics
+
+- Prometheus scrapes `GET /metrics` on every gateway (`gw-i:8080`) once a second. Metric names
+  are in [`docs/metrics.md`](../docs/metrics.md).
+- Targets follow N: `cluster.sh` writes `prometheus/targets/gateways.json` with gw-1 … gw-N on
+  every run, and Prometheus picks up a new N within seconds without a restart. A killed gateway
+  stays listed as a DOWN target.
+- Each gateway series has `node="gw-i"` (and `instance="gw-i:8080"`).
+- Grafana's Prometheus datasource is provisioned with uid `prometheus`; dashboards refer to it by
+  that uid. Dashboard JSON in `grafana/dashboards/` is loaded into the TokenGate folder (#29).
+- Prometheus data lives in the `prometheus-data` volume: `down` keeps it, `down -v` wipes it.
+- Partition experiments must not drop traffic from Prometheus (172.28.0.3), or every
+  partitioned gateway looks down.
 
 ## Files
 
 | File | What |
 |---|---|
 | `cluster.sh` | Entry point: generates the gateway file for N, then runs Compose |
-| `docker-compose.yml` | LB, Redis, workers, network |
-| `gen-gateways.sh` | Gateway template; writes `gateways.nN.yml` |
-| `gateways.nN.yml` | Generated on every run and gitignored. Don't edit; change `gen-gateways.sh` |
+| `docker-compose.yml` | LB, Redis, workers, Prometheus, Grafana, network |
+| `gen-gateways.sh` | Gateway template; writes `gateways.nN.yml` and `prometheus/targets.nN.json` |
+| `gateways.nN.yml`, `prometheus/targets.nN.json` | Generated on every run and gitignored. Don't edit; change `gen-gateways.sh` |
+| `prometheus/prometheus.yml` | Scrape config (1 s interval, gateway targets from `prometheus/targets/`) |
+| `grafana/provisioning/` | Grafana datasource and dashboard provider |
+| `grafana/dashboards/` | Dashboard JSON (#29) |
 | `haproxy.cfg` | Lists gw-1 … gw-10; gateways that aren't running stay DOWN |
 
 Gateways are separate services, not `--scale` replicas: strategy C needs a stable, known
@@ -52,6 +72,8 @@ partition experiments.
 | Service | Address |
 |---|---|
 | `lb` | 172.28.0.2 |
+| `prometheus` | 172.28.0.3:9090 |
+| `grafana` | 172.28.0.4:3000 |
 | `redis` | 172.28.0.5:6379 |
 | `gw-i` | 172.28.0.(10+i):8080, gossip 7946 TCP+UDP |
 | `worker-i` | 172.28.0.(20+i):8000 |
