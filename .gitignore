@@ -3,3 +3,6 @@ TokenGate_Proposal.docx
 .DS_Store
 *.jsonl
 /bin/
+
+# BurstGPT raw trace and generated replay files (reproduce with cmd/tracegen)
+loadgen/traces/
