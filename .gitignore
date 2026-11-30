@@ -3,3 +3,5 @@ TokenGate_Proposal.docx
 .DS_Store
 *.jsonl
 /bin/
+/deploy/logs/
+/deploy/gateways.n*.yml
