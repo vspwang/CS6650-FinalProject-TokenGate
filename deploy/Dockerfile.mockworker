@@ -1,0 +1,15 @@
+# Mock LLM worker. Built from the repo root by docker-compose.yml:
+#   docker build -f deploy/Dockerfile.mockworker -t tokengate/mockworker:dev .
+
+FROM golang:1.26-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mockworker ./cmd/mockworker
+
+# Only the static binary; the mock needs nothing else at runtime.
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/mockworker /mockworker
+EXPOSE 8000
+ENTRYPOINT ["/mockworker"]
