@@ -392,3 +392,29 @@ func TestTimeGoingBackwardsNeverRevivesALoan(t *testing.T) {
 		t.Fatalf("a clock that stepped back re-validated a loan already past its end: %+v", d)
 	}
 }
+
+func TestALoanRequestNobodyAnswersIsCountedOnceWhenForgotten(t *testing.T) {
+	c, b, _ := loanCluster(t)
+	now := time.Minute
+	c.fill(now)
+	bucketOf(b).level = 0
+	b.Reserve(large, Tokens(1286), now)
+	c.collect(b)
+	c.held = nil
+	b.Expire(now + DedupWindow - time.Millisecond)
+	if got := b.Counters().LoansUnanswered; got != 0 {
+		t.Fatalf("a loan request still inside the window counted as unanswered: %d", got)
+	}
+	b.Expire(now + DedupWindow)
+	b.Expire(now + DedupWindow + time.Second)
+	if got := b.Counters(); got.LoansRequested != 1 || got.LoansUnanswered != 1 {
+		t.Fatalf("want 1 loan request, counted unanswered once when forgotten; got %+v", got)
+	}
+
+	c2, b2, _ := loanCluster(t)
+	borrowOnce(t, c2, b2, now)
+	b2.Expire(now + DedupWindow + time.Second)
+	if got := b2.Counters(); got.LoansAccepted != 1 || got.LoansUnanswered != 0 {
+		t.Fatalf("an answered loan request must not count as unanswered: %+v", got)
+	}
+}
