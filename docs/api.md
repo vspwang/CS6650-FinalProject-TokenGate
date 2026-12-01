@@ -156,13 +156,15 @@ of the contract. Times are Unix nanoseconds, so logs from different nodes sort t
 | `input_est` | The gateway's prompt estimate (characters / 4) |
 | `max_tokens` | The value written into the forwarded request |
 | `reserved` | Tokens taken by Reserve; 0 if nothing was reserved (rejected or fail-open) |
-| `result` | `admitted`, `rejected_quota`, `rejected_limiter_error`, `admitted_fail_open` or `unknown_tenant`, the same values as the `result` metric label |
+| `result` | `admitted`, `rejected_quota`, `unknown_tenant`, `bad_request`, `worker_error`, `rejected_limiter_error` or `admitted_fail_open`, the same values as the `result` metric label (see `metrics.md`) |
 | `actual_input`, `actual_output` | Real token counts, from `usage` or estimated (see `reconcile_source`); 0 if not admitted |
 | `ttft_ms` | Time from arrival to the first content chunk sent to the client |
 | `total_ms` | Time from arrival to the end of the response |
 | `reconcile_source` | `"usage"` if the worker's usage chunk arrived, `"estimate"` if the stream broke first, empty if there was no Reconcile |
 
-For a rejected request, `input_est + max_tokens` is what it asked for. A fail-open request has
+For a rejected request, `input_est + max_tokens` is what it asked for. A `bad_request` row
+stops before any of that is known, so those fields are 0. A `worker_error` request was reserved
+and is still reconciled, from the estimate since no usage came back. A fail-open request has
 `reserved` 0 but real `actual_*` values, because it used capacity the limiter never saw.
 
 *Draft:* when the stream breaks, the estimate is `input_est` plus the number of content chunks
