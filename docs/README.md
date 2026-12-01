@@ -1,6 +1,8 @@
 # docs
 
-Design notes and contracts. `api.md` (worker and gateway API, #3) is coming from Vesper.
+Design notes and contracts.
 
+- [`architecture.md`](architecture.md): how the system fits together, and how A, B and C compare
+- [`api.md`](api.md): the API shared by the gateway, the mock worker and Ollama, plus the per-request log format (#3)
 - [`metrics.md`](metrics.md): Prometheus metric names and labels (#5)
 - [`gossip.md`](gossip.md): Strategy C design (#19)
