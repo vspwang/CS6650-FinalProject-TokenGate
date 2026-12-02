@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/config"
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/limiter"
+	"github.com/vspwang/CS6650-FinalProject-TokenGate/limiter/gossip"
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/limiter/none"
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/limiter/stub"
 )
@@ -26,7 +28,14 @@ func newLimiter(name string, cfg *config.Config) (limiter.Limiter, string, error
 		return l, "stub", err
 	case "none":
 		return none.Limiter{}, "none", nil
-	case "redis", "sync", "gossip":
+	case "gossip":
+		cl, err := gossip.ClusterFromEnv(os.Getenv)
+		if err != nil {
+			return nil, "", err
+		}
+		l, err := gossip.New(cfg, cl)
+		return l, "gossip", err
+	case "redis", "sync":
 		return nil, "", fmt.Errorf("--limiter=%s is not implemented yet", name)
 	default:
 		return nil, "", fmt.Errorf("unknown --limiter %q (want memory, none, redis, sync or gossip)", name)
