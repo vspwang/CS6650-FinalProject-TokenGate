@@ -67,10 +67,8 @@ Ollama also sends a few fields of its own (`system_fingerprint`, `timings`,
 `prompt_tokens_details`). The gateway passes chunks through byte for byte, so clients should
 ignore fields they don't know.
 
-Note the prompt count: 35 tokens for a 22-character message, because it includes the chat
-template. Our characters / 4 estimate said 6. Reconcile charges the difference, so this is not
-a correctness problem, but it does mean a tenant's reservation usually underestimates the
-prompt.
+Note the prompt count: 35 tokens for a 22-character message, where our estimate said 6. Most
+of the gap is the chat template, which Ollama counts as prompt; see "How much is reserved" below.
 
 If something breaks after the stream has started, the status is already 200 and can't change.
 The gateway then just ends the stream without `[DONE]`, and clients should count a stream
@@ -114,6 +112,54 @@ Errors use the same body shape as OpenAI and Ollama:
 
 The load generator only needs to tell 429 apart from the rest. A 429 is the limiter doing its
 job, while everything else is a failure.
+
+## How much is reserved
+
+The gateway reserves `input_est + max_tokens` before forwarding a request.
+
+`max_tokens` is the client's value, lowered to the tenant's `max_tokens` if it is bigger. If the
+client doesn't send one, the tenant's `max_tokens` is used, and a tenant that doesn't set one gets
+`defaults.max_tokens` (1024). With the current config, tenant-small (`max_tokens: 512`) reserves
+for 512 output tokens whether a request asks for 2000 or for nothing.
+
+`input_est` is the number of characters in all the messages' text divided by 4, rounded up
+(`estimate/estimate.go`), plus `--prompt-overhead`, which is 0 by default. Characters are
+Unicode characters, not bytes.
+
+To see how far off that is, we sent different kinds of text at 50 to 4,000 characters to Ollama
+(qwen2.5:0.5b) and compared the estimate with the `prompt_tokens` it reported
+(`experiments/preliminary/estimate_error`). An empty message already counts as 29 tokens: that
+is the chat template. The rest depends on the kind of text:
+
+| Text | Characters per token | Estimate + 29 vs. real, at 4,000 characters |
+|---|---|---|
+| English prose | 5.0 | 24% too high |
+| Code | 3.9–4.2 | within 5% |
+| Short chat messages | 3.7 | 6% too low |
+| JSON | 2.2 | 44% too low |
+| Chinese | 1.6 | 59% too low |
+
+So once the template is counted, characters / 4 is about right for English and code, which is
+probably most real chat traffic (BurstGPT doesn't include the text, so we can't check). Without the 29, short prompts come out far too low (a
+50-character message: 13 estimated, 38 real). Dense text like JSON or Chinese is badly
+underestimated either way.
+
+Neither direction breaks anything, because Reconcile settles the real count afterwards. An
+estimate that is too high holds tokens the request won't use until it finishes, so a busy tenant
+can be rejected a little early. One that is too low reserves less than the request will use, so
+until it finishes the tenant can be admitted past its quota. That shows up as overshoot that
+comes from the estimate, not from the strategy. It is the same for A, B and C, so comparisons
+between them stay fair.
+
+What to use:
+
+- Against Ollama with Qwen, run the gateway with `--prompt-overhead 29`.
+- Against the mock worker, keep 0. The mock reports `X-Mock-Input-Tokens` as is, with no template,
+  so the load generator should send about 4 × that many characters of text. The estimate then
+  matches the mock's count, and estimate error stays out of the overshoot numbers.
+
+*Draft:* a real tokenizer would fix JSON and Chinese, but it means a new dependency and work on
+every request. For this project characters / 4 is good enough.
 
 ## Mock worker extras
 

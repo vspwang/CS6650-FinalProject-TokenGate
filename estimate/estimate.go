@@ -22,8 +22,9 @@ type Estimator interface {
 
 // CharsPerToken estimates tokens as ceil(characters / 4) over all message text.
 //
-// TODO(team): exact tokenization is an open decision. This ignores the chat template, so it
-// underestimates: in the Ollama benchmark a prompt sized for ~50 tokens counted 74.
+// It ignores the chat template (29 tokens on Ollama with Qwen; the gateway's --prompt-overhead
+// adds it back) and is only close for English and code: JSON and Chinese come out 40-60% low.
+// docs/api.md ("How much is reserved") has the measurements.
 type CharsPerToken struct{}
 
 func (CharsPerToken) InputTokens(messages []Message) int64 {
