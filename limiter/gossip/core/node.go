@@ -89,6 +89,8 @@ type Counters struct {
 	TakesDenied        int
 	AttemptTimeouts    int
 	LateGrantsReturned int
+	TakesAccepted      int
+	TakesRefused       int
 	SettlesSent        int
 	SettlesApplied     int
 	SettlesLost        int
@@ -105,10 +107,12 @@ type Counters struct {
 	LoansAccepted      int
 	LoansRefused       int
 	LateLoanGrants     int
+	LoansUnanswered    int
 	LoansReturned      int
 	LoanReturnsApplied int
 	LoanReturnsIgnored int
 	LoansRestored      int
+	ChargesLost        Milli
 }
 
 type peer struct {
@@ -498,6 +502,9 @@ func (n *Node) prune(now time.Duration) {
 		n.dedupQ = n.dedupQ[1:]
 	}
 	for len(n.loanReqQ) > 0 && n.loanReqQ[0].at <= now {
+		if _, ok := n.loanReqs[n.loanReqQ[0].seq]; ok {
+			n.counters.LoansUnanswered++
+		}
 		delete(n.loanReqs, n.loanReqQ[0].seq)
 		n.loanReqQ = n.loanReqQ[1:]
 	}
@@ -602,26 +609,30 @@ func (n *Node) onTakeResp(m wire.Msg, ts *tenantState, now time.Duration) {
 	}
 	tk := a.ticket
 	if m.OK {
+		n.counters.TakesAccepted++
 		ts.target, ts.hasTarget = peer{node: m.From, epoch: m.Ep}, true
 		n.finish(tk, Decision{Allowed: true, Reason: ReasonTake, Remaining: Milli(m.Lvl)})
 		return
 	}
+	n.counters.TakesRefused++
 	tk.denied, tk.lastLvl = true, Milli(m.Lvl)
 	n.advance(tk, now)
 }
 
 func (n *Node) onSettle(m wire.Msg, ts *tenantState, now time.Duration) {
-	if m.ToEp != n.epoch {
-		n.counters.StaleEpoch++
-		return
-	}
 	if _, ok := n.dedup[dedupKey{from: m.From, ep: m.Ep, seq: m.Seq}]; ok {
 		n.counters.Duplicates++
 		return
 	}
 	n.remember(m, dedupEntry{}, now)
+	if m.ToEp != n.epoch {
+		n.counters.StaleEpoch++
+		n.loseCharge(m.D)
+		return
+	}
 	if ts.bucket == nil {
 		n.counters.NotHolder++
+		n.loseCharge(m.D)
 		return
 	}
 	n.counters.SettlesApplied++
@@ -636,6 +647,20 @@ func (n *Node) onSettle(m wire.Msg, ts *tenantState, now time.Duration) {
 		charge = Milli(-m.D)
 	}
 	ts.bucket.Charge(charge, now)
+}
+
+func (n *Node) loseCharge(d int64) {
+	if d >= 0 {
+		return
+	}
+	lost := Milli(math.MaxInt64)
+	if d != math.MinInt64 {
+		lost = Milli(-d)
+	}
+	n.counters.ChargesLost = min(n.counters.ChargesLost+lost, Milli(math.MaxInt64))
+	if n.counters.ChargesLost < 0 {
+		n.counters.ChargesLost = Milli(math.MaxInt64)
+	}
 }
 
 func (n *Node) Reconcile(tenant string, reserved, actual Milli, now time.Duration) (Settlement, error) {
@@ -660,6 +685,7 @@ func (n *Node) Reconcile(tenant string, reserved, actual Milli, now time.Duratio
 	}
 	if !ts.hasTarget {
 		n.counters.SettlesLost++
+		n.loseCharge(int64(delta))
 		return Settlement{Delta: delta, Lost: true}, nil
 	}
 	n.sendSettle(tenant, ts.target, delta)

@@ -1,0 +1,84 @@
+section,group,metric,value
+length,all,input_n,1404294.0
+length,all,input_median,262.0
+length,all,input_p90,1824.0
+length,all,input_p99,3389.0
+length,all,input_max,29665.0
+length,all,output_n,1404294.0
+length,all,output_median,36.0
+length,all,output_p90,276.0
+length,all,output_p99,1505.0700000000652
+length,all,output_max,7315.0
+length,Model=ChatGPT,input_n,1189167.0
+length,Model=ChatGPT,input_median,231.0
+length,Model=ChatGPT,input_p90,1990.0
+length,Model=ChatGPT,input_p99,3399.0
+length,Model=ChatGPT,input_max,14782.0
+length,Model=ChatGPT,output_n,1189167.0
+length,Model=ChatGPT,output_median,33.0
+length,Model=ChatGPT,output_p90,233.0
+length,Model=ChatGPT,output_p99,1586.0
+length,Model=ChatGPT,output_max,4096.0
+length,Model=GPT-4,input_n,215127.0
+length,Model=GPT-4,input_median,484.0
+length,Model=GPT-4,input_p90,1370.0
+length,Model=GPT-4,input_p99,2847.0
+length,Model=GPT-4,input_max,29665.0
+length,Model=GPT-4,output_n,215127.0
+length,Model=GPT-4,output_median,65.0
+length,Model=GPT-4,output_p90,650.0
+length,Model=GPT-4,output_p99,1336.0
+length,Model=GPT-4,output_max,7315.0
+length,Log Type=API log,input_n,1258587.0
+length,Log Type=API log,input_median,240.0
+length,Log Type=API log,input_p90,1959.0
+length,Log Type=API log,input_p99,3393.0
+length,Log Type=API log,input_max,14782.0
+length,Log Type=API log,output_n,1258587.0
+length,Log Type=API log,output_median,28.0
+length,Log Type=API log,output_p90,209.0
+length,Log Type=API log,output_p99,1554.0
+length,Log Type=API log,output_max,7315.0
+length,Log Type=Conversation log,input_n,145707.0
+length,Log Type=Conversation log,input_median,548.0
+length,Log Type=Conversation log,input_p90,1731.3999999999942
+length,Log Type=Conversation log,input_p99,3047.0
+length,Log Type=Conversation log,input_max,29665.0
+length,Log Type=Conversation log,output_n,145707.0
+length,Log Type=Conversation log,output_median,232.0
+length,Log Type=Conversation log,output_p90,545.0
+length,Log Type=Conversation log,output_p99,953.0
+length,Log Type=Conversation log,output_max,2048.0
+reservation,fixed 512,max_tokens,512.0
+reservation,fixed 512,aggregate_unused_share,0.36564656394753803
+reservation,fixed 512,median_per_request_unused_fraction,0.5610561056105611
+reservation,fixed 512,truncated_share,0.043918153890851915
+reservation,fixed 1024,max_tokens,1024.0
+reservation,fixed 1024,aggregate_unused_share,0.5537414749409245
+reservation,fixed 1024,median_per_request_unused_fraction,0.7368421052631579
+reservation,fixed 1024,truncated_share,0.02387178183485794
+reservation,fixed 2048,max_tokens,2048.0
+reservation,fixed 2048,aggregate_unused_share,0.7207678830291461
+reservation,fixed 2048,median_per_request_unused_fraction,0.853566958698373
+reservation,fixed 2048,truncated_share,0.00291178342996552
+reservation,fixed 4096,max_tokens,4096.0
+reservation,fixed 4096,aggregate_unused_share,0.8416223704807841
+reservation,fixed 4096,median_per_request_unused_fraction,0.9222797927461139
+reservation,fixed 4096,truncated_share,2.1363047908771242e-06
+reservation,P99 of output (ceil 1505.0700000000652 = 1506),max_tokens,1506.0
+reservation,P99 of output (ceil 1505.0700000000652 = 1506),aggregate_unused_share,0.6512165146566854
+reservation,P99 of output (ceil 1505.0700000000652 = 1506),median_per_request_unused_fraction,0.8086150490730644
+reservation,P99 of output (ceil 1505.0700000000652 = 1506),truncated_share,0.0099829522877688
+burstiness,requests_per_minute,mean,15.988227659308006
+burstiness,requests_per_minute,p99,205.0
+burstiness,requests_per_minute,peak,1095.0
+burstiness,requests_per_minute,peak_to_mean,68.48789142444531
+burstiness,tokens_per_minute,mean,11945.991290289527
+burstiness,tokens_per_minute,p99,149277.87999999936
+burstiness,tokens_per_minute,peak,438638.0
+burstiness,tokens_per_minute,peak_to_mean,36.7184262352973
+concurrency,mock_duration_s,median,0.5801339285714286
+concurrency,mock_duration_s,p99,17.52121357142857
+concurrency,in_flight_1s_samples,median,0.0
+concurrency,in_flight_1s_samples,p99,10.0
+concurrency,in_flight,peak,44.0

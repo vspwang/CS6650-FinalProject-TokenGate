@@ -1,0 +1,7 @@
+# Keep the Docker build context small: Compose builds from the repo root.
+.git
+Preliminary-Test
+TokenGate_Proposal.docx
+experiments
+deploy/logs
+*.jsonl

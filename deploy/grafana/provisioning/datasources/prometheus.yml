@@ -1,0 +1,13 @@
+# Dashboards (#29) refer to this datasource by uid "prometheus".
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 1s # matches scrape_interval in prometheus/prometheus.yml

@@ -709,3 +709,72 @@ func TestForwardedSettleGoesOnlyToItsGranter(t *testing.T) {
 		}
 	}
 }
+
+func TestLostExtraChargesAreCountedInTokens(t *testing.T) {
+	c := newCluster(t, "tenant-small", 10)
+	req := c.nonHolder()
+	now := fullAt(req) + time.Minute
+	c.fill(now)
+	if d, err := req.Reserve("tenant-small", Tokens(200), now); err != nil || !d.Pending {
+		t.Fatalf("%+v %v", d, err)
+	}
+	c.collect(req)
+	c.deliver(c.pop(), now)
+	grant := c.pop()
+	c.deliver(grant, now)
+	cfg := draftConfig(grant.from, 10)
+	cfg.Epoch = 999
+	restarted, err := New(cfg, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.nodes[grant.from] = restarted
+	if s, err := req.Reconcile("tenant-small", Tokens(200), Tokens(260), now); err != nil || !s.Forwarded {
+		t.Fatalf("%+v %v", s, err)
+	}
+	c.collect(req)
+	settle := c.pop()
+	c.deliver(settle, now)
+	c.deliver(settle, now)
+	if got := restarted.Counters(); got.ChargesLost != Tokens(60) || got.StaleEpoch != 1 || got.Duplicates != 1 {
+		t.Fatalf("a 60-token charge to the old boot, delivered twice: %+v", got)
+	}
+	idle := c.nodes[c.plan.Ranked[len(c.plan.Ranked)-2]]
+	if s, err := idle.Reconcile("tenant-small", Tokens(100), Tokens(130), now); err != nil || !s.Lost {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if got := idle.Counters().ChargesLost; got != Tokens(30) {
+		t.Fatalf("a requester with no holder to send to loses 30 tokens of charge, counted %d milli", got)
+	}
+}
+
+func TestTheRequesterCountsEachTakeAttemptOnce(t *testing.T) {
+	const tn = "tenant-small"
+	c := newCluster(t, tn, 10)
+	now := time.Minute
+	c.fill(now)
+	req := c.nonHolder()
+	order := req.AskOrder(tn)
+	if len(order) < 3 {
+		t.Fatalf("want at least 3 holders for %s on 10 nodes, got %v", tn, order)
+	}
+	c.nodes[order[0]].tenants[tn].bucket.level = 0
+	req.Reserve(tn, Tokens(1286), now)
+	c.collect(req)
+	c.deliver(c.pop(), now)
+	c.deliver(c.pop(), now)
+	slow := c.pop()
+	at := now + DefaultAttemptTimeout
+	req.Expire(at)
+	c.collect(req)
+	c.run(at)
+	if len(c.done) != 1 || c.done[0].Decision.Reason != ReasonTake {
+		t.Fatalf("a deny, a timeout, then a grant should admit by take: %+v", c.done)
+	}
+	c.deliver(slow, at)
+	c.deliver(c.pop(), at)
+	got := req.Counters()
+	if got.TakesSent != 3 || got.TakesRefused != 1 || got.AttemptTimeouts != 1 || got.TakesAccepted != 1 || got.LateGrantsReturned != 1 {
+		t.Fatalf("want 3 attempts, each counted once at the requester: 1 denied, 1 timed out (its late grant returned, not counted as granted), 1 granted; got %+v", got)
+	}
+}
