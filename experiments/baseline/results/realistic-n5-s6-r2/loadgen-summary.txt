@@ -6,8 +6,8 @@ loadgen: wrote 2752 rows to experiments/baseline/raw/realistic-n5-s6-r2/loadgen.
    tenant-small    70             0           0                  0                0        0         0               0     70
             all  2752             0           0                  0                0        0         0               0   2752
 
-wall time 10m5.607s
+wall time 10m5.605s
 ms; ttft and total over ok requests, send lag over every request sent:
-ttft       n=2752  p50=852.917  p95=1262.565  p99=1280.640  max=1407.906
-total      n=2752  p50=3160.842  p95=6934.154  p99=8718.931  max=12466.943
-send lag   n=2752  p50=0.535  p95=1.509  p99=2.200  max=2.563
+ttft       n=2752  p50=772.672  p95=1182.319  p99=1199.597  max=1327.336
+total      n=2752  p50=3160.705  p95=6933.925  p99=8718.336  max=12466.369
+send lag   n=2752  p50=0.248  p95=0.574  p99=0.839  max=1.826
