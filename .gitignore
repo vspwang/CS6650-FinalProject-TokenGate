@@ -7,3 +7,6 @@ TokenGate_Proposal.docx
 /deploy/gateways.n*.yml
 /deploy/prometheus/targets.n*.json
 /deploy/prometheus/targets/*.json
+
+# BurstGPT raw trace and generated replay files (reproduce with cmd/tracegen)
+loadgen/traces/
