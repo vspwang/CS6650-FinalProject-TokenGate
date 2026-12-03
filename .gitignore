@@ -10,3 +10,6 @@ TokenGate_Proposal.docx
 
 # BurstGPT raw trace and generated replay files (reproduce with cmd/tracegen)
 loadgen/traces/
+
+# load generator results (cmd/loadgen -out)
+loadgen/results/
