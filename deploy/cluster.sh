@@ -16,6 +16,11 @@ shift
 # Regenerate every run so it matches the template; also validates N.
 "$dir/gen-gateways.sh" "$n" >/dev/null
 
+# Point Prometheus at gw-1..gw-N. It watches targets/, so a new N applies without a restart.
+# Copy then rename so Prometheus never reads a half-written file.
+cp "$dir/prometheus/targets.n${n}.json" "$dir/prometheus/targets/.gateways.json.tmp"
+mv "$dir/prometheus/targets/.gateways.json.tmp" "$dir/prometheus/targets/gateways.json"
+
 files=(-f "$dir/docker-compose.yml" -f "$dir/gateways.n${n}.yml")
 
 # STANDIN=1: gateways and workers become traefik/whoami (200 on any path).
