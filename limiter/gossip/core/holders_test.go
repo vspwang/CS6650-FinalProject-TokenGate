@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -121,6 +122,26 @@ func TestSplitNeverExceedsQuotaAndFitsOneRequest(t *testing.T) {
 			t.Fatalf("case %d: rounding lost %d milli-tokens, more than k-1", i, Tokens(burst)-p.HolderCap*k)
 		case p.HolderCap < Tokens(nmax):
 			t.Fatalf("case %d: holder cap %d can't fit n_max %d", i, p.HolderCap, Tokens(nmax))
+		}
+	}
+}
+
+func TestFirstHoldersSpreadAcrossNodes(t *testing.T) {
+	for _, n := range []int{5, 10} {
+		nodes := make([]string, n)
+		for i := range nodes {
+			nodes[i] = fmt.Sprintf("gw-%d", i+1)
+		}
+		const tenants = 1000
+		first := map[string]int{}
+		for i := range tenants {
+			first[RankNodes(fmt.Sprintf("tenant-%d", i), nodes)[0]]++
+		}
+		fair := tenants / n
+		for _, id := range nodes {
+			if c := first[id]; c < fair*2/3 || c > fair*4/3 {
+				t.Errorf("N=%d: %s is the first holder of %d of %d tenants, want %d±1/3", n, id, c, tenants, fair)
+			}
 		}
 	}
 }
