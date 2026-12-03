@@ -42,7 +42,7 @@ value needs team agreement and must update both files in one PR.
 | `tokengate_limiter_call_duration_seconds` | histogram | `strategy`, `op`, `result` | Time inside `Reserve` / `Reconcile` |
 | `tokengate_limiter_errors_total` | counter | `strategy`, `op`, `reason` | Calls that couldn't decide |
 
-- `strategy`: `stub`, `redis` (A), `sync` (B), `gossip` (C) · `op`: `reserve`, `reconcile`
+- `strategy`: `stub`, `none` (no limiter, the #28 baseline), `redis` (A), `sync` (B), `gossip` (C) · `op`: `reserve`, `reconcile`
 - `result`: `ok`, `rejected`, `error` · `reason`: `timeout`, `unavailable`, `other`
 
 ## Strategy B (local + sync)

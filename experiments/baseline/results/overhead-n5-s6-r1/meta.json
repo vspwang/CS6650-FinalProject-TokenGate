@@ -1,0 +1,18 @@
+{
+  "run_id": "overhead-n5-s6-r1",
+  "setting": "overhead",
+  "limiter": "none",
+  "gateways": 5,
+  "time_scale": 0,
+  "speed": 6,
+  "trace_start_s": 1620000,
+  "trace_duration_s": 3600,
+  "seed": 42,
+  "replay_sha256": "3513663fa435658a9e22d0b05a6c49626050694f32987d43ee2ad15bd88b30ee",
+  "git_commit": "d0cec2d-dirty",
+  "started_unix": 1796283498,
+  "wall_s": 600,
+  "limiter_reserve_p50_s": "0.0000500545234576041",
+  "limiter_reserve_p99_s": "0.00009910800667266775",
+  "host": {"os": "Darwin 27.0.0", "cpu": "Apple M4", "docker_cpus": 10, "docker_mem_bytes": 8319438848}
+}

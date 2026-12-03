@@ -10,6 +10,7 @@ mock workers, Prometheus and Grafana. Needs only Docker.
 LIMITER=redis  ./deploy/cluster.sh 5 up -d    # strategy A
 LIMITER=sync   ./deploy/cluster.sh 5 up -d    # strategy B
 LIMITER=gossip ./deploy/cluster.sh 10 up -d   # strategy C, 10 gateways
+LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#28)
 ./deploy/cluster.sh 5 ps
 ./deploy/cluster.sh 5 down                    # use the same N as for up
 ./deploy/cluster.sh 5 down -v                 # also wipe Prometheus data
@@ -18,8 +19,9 @@ LIMITER=gossip ./deploy/cluster.sh 10 up -d   # strategy C, 10 gateways
 - N is 2–10 (experiments use 5–10). `cluster.sh N <args>` is `docker compose <args>` on
   this cluster, so any Compose command works.
 - To switch `LIMITER`, run `up -d` again with the new value; Compose recreates the gateways.
-- Per-run env vars: `LIMITER` (`memory` | `redis` | `sync` | `gossip`), `ON_LIMITER_ERROR`
-  (`open` | `closed`, default `open`), `SIZING_PROMPT` (C only, default 262).
+- Per-run env vars: `LIMITER` (`memory` | `none` | `redis` | `sync` | `gossip`), `ON_LIMITER_ERROR`
+  (`open` | `closed`, default `open`), `SIZING_PROMPT` (C only, default 262), `TIME_SCALE`
+  (mock workers' delay multiplier, default 1; 0 = no delay).
 - `STANDIN=1` replaces gateways and workers with a plain HTTP server (`traefik/whoami`) to
   test the LB, network and failover without our images.
 
@@ -99,4 +101,4 @@ The gateway must read these (directly or as flag defaults):
 | `WORKERS` | `http://worker-1:8000,…,http://worker-4:8000` |
 | `LOG_PATH` | `/logs/gw-i.jsonl` |
 
-Workers get `LISTEN_ADDR=:8000`.
+Workers get `LISTEN_ADDR=:8000` and `TIME_SCALE` from the host (default 1).
