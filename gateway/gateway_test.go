@@ -313,10 +313,19 @@ func TestOverQuota(t *testing.T) {
 	if resp.StatusCode != http.StatusTooManyRequests || errorType(t, resp) != "quota_exceeded" {
 		t.Fatalf("4th request: status %d, want 429 quota_exceeded", resp.StatusCode)
 	}
-	es := e.entries(t)
-	last := es[len(es)-1]
-	if last.Result != "rejected_quota" || last.Reserved != 0 || last.ReconcileSource != "" || last.MaxTokens != 100 {
-		t.Fatalf("rejected log entry = %+v", last)
+	// Find the rejection by result, not position: the 3rd request's log line is written after
+	// its stream ends, so it can land after the 4th request's.
+	var rejected []LogEntry
+	for _, le := range e.entries(t) {
+		if le.Result == "rejected_quota" {
+			rejected = append(rejected, le)
+		}
+	}
+	if len(rejected) != 1 {
+		t.Fatalf("%d rejected_quota log entries, want 1", len(rejected))
+	}
+	if r := rejected[0]; r.Reserved != 0 || r.ReconcileSource != "" || r.MaxTokens != 100 {
+		t.Fatalf("rejected log entry = %+v", r)
 	}
 	if _, reconciles := e.lim.calls(); len(reconciles) != 3 {
 		t.Fatalf("%d reconciles, want 3 (the rejected request has nothing to reconcile)", len(reconciles))
