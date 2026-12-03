@@ -1,7 +1,8 @@
 package core
 
 import (
-	"hash/fnv"
+	"crypto/sha256"
+	"encoding/binary"
 	"sort"
 )
 
@@ -31,11 +32,8 @@ func (p TenantPlan) IsHolder(node string) bool {
 }
 
 func score(tenant, node string) uint64 {
-	h := fnv.New64a()
-	h.Write([]byte(tenant))
-	h.Write([]byte{0})
-	h.Write([]byte(node))
-	return h.Sum64()
+	s := sha256.Sum256([]byte(tenant + "\x00" + node))
+	return binary.BigEndian.Uint64(s[:8])
 }
 
 func RankNodes(tenant string, nodes []string) []string {
