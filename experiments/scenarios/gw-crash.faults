@@ -1,0 +1,3 @@
+# <seconds from replay start> <fault.sh command>
+180 gw-kill 3
+360 gw-start 3
