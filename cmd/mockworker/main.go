@@ -2,7 +2,8 @@
 //
 //	mockworker --listen :8000 --time-scale 0.1
 //
-// LISTEN_ADDR sets the default for --listen, which is how Docker Compose configures it.
+// LISTEN_ADDR, TIME_SCALE and DECODE_RATE set the defaults for --listen, --time-scale and
+// --decode-rate, which is how Docker Compose configures it. A flag on the command line wins.
 package main
 
 import (
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -22,8 +24,8 @@ import (
 func main() {
 	cfg := mockworker.DefaultConfig()
 	listen := flag.String("listen", envOr("LISTEN_ADDR", ":8000"), "address to listen on (env LISTEN_ADDR)")
-	flag.Float64Var(&cfg.TimeScale, "time-scale", cfg.TimeScale, "multiply every delay by this (1 = real time, 0 = no delay)")
-	flag.Float64Var(&cfg.DecodeRate, "decode-rate", cfg.DecodeRate, "output tokens per second")
+	flag.Float64Var(&cfg.TimeScale, "time-scale", envFloat("TIME_SCALE", cfg.TimeScale), "multiply every delay by this (1 = real time, 0 = no delay) (env TIME_SCALE)")
+	flag.Float64Var(&cfg.DecodeRate, "decode-rate", envFloat("DECODE_RATE", cfg.DecodeRate), "output tokens per second (env DECODE_RATE)")
 	flag.Float64Var(&cfg.DecodeDropPer1K, "decode-drop-per-1k", cfg.DecodeDropPer1K, "lower the decode rate by this many tokens/s per 1000 input tokens (0 = off)")
 	flag.Int64Var(&cfg.DefaultMaxTokens, "default-max-tokens", cfg.DefaultMaxTokens, "max_tokens for requests that don't set it")
 	flag.Parse()
@@ -68,6 +70,13 @@ func main() {
 
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func envFloat(key string, def float64) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(key), 64); err == nil {
 		return v
 	}
 	return def

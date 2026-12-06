@@ -23,7 +23,7 @@ x-gateway: &gateway
     dockerfile: deploy/Dockerfile.gateway # TODO: not written yet (#6)
   image: tokengate/gateway:dev
   environment: &gateway-env
-    # memory | redis | sync | gossip
+    # memory | none | redis | sync | gossip
     LIMITER: \${LIMITER:-memory}
     ON_LIMITER_ERROR: \${ON_LIMITER_ERROR:-open}
     LISTEN_ADDR: ":8080"

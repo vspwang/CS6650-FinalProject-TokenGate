@@ -106,7 +106,7 @@ func SetTenantQuotas(cfg *config.Config) {
 // ---- All limiters (Persons 2 and 3) -----------------------------------------
 
 var (
-	// strategy: stub | redis | sync | gossip; op: reserve | reconcile; result: ok | rejected | error
+	// strategy: stub | none | redis | sync | gossip; op: reserve | reconcile; result: ok | rejected | error
 	// TODO(team): the gateway observes this (and LimiterErrors) around every call, so it is
 	// uniform across strategies. Limiter implementations should NOT also record them.
 	LimiterCallDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{
