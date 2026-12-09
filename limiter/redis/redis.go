@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strconv"
 	"time"
 
@@ -145,9 +146,16 @@ func args(now time.Time, t config.Tenant, op string, amount int64) []any {
 }
 
 // wrapErr keeps context.DeadlineExceeded visible to errors.Is, so the gateway labels the
-// error as a timeout even when go-redis reports a net error instead.
+// error as a timeout even when go-redis reports a net error instead. A net timeout counts
+// even if ctx.Err() is still nil: with ContextTimeoutEnabled the socket deadline is the
+// context's, and it can fire just before the context's own timer marks it done.
 func wrapErr(ctx context.Context, op, tenant string, err error) error {
-	if cerr := ctx.Err(); cerr != nil && !errors.Is(err, cerr) {
+	cerr := ctx.Err()
+	var nerr net.Error
+	if cerr == nil && errors.As(err, &nerr) && nerr.Timeout() {
+		cerr = context.DeadlineExceeded
+	}
+	if cerr != nil && !errors.Is(err, cerr) {
 		return fmt.Errorf("redis: %s %q: %w: %w", op, tenant, cerr, err)
 	}
 	return fmt.Errorf("redis: %s %q: %w", op, tenant, err)
