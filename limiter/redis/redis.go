@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -130,15 +131,84 @@ func (l *Limiter) run(ctx context.Context, op, tenant string, amount int64) (boo
 	if err := ctx.Err(); err != nil {
 		return false, fmt.Errorf("redis: %s %q: %w", op, tenant, err)
 	}
-	res, err := bucketScript.Run(ctx, l.client, []string{KeyPrefix + tenant},
-		l.now().UnixMilli(), t.TPM, t.Burst, op, amount).Int64()
+	res, err := bucketScript.Run(ctx, l.client, keys(tenant), args(l.now(), t, op, amount)...).Int64()
 	if err != nil {
-		// Keep context.DeadlineExceeded visible to errors.Is, so the gateway labels the
-		// error as a timeout even when go-redis reports a net error instead.
-		if cerr := ctx.Err(); cerr != nil && !errors.Is(err, cerr) {
-			return false, fmt.Errorf("redis: %s %q: %w: %w", op, tenant, cerr, err)
-		}
-		return false, fmt.Errorf("redis: %s %q: %w", op, tenant, err)
+		return false, wrapErr(ctx, op, tenant, err)
 	}
 	return res == 1, nil
+}
+
+func keys(tenant string) []string { return []string{KeyPrefix + tenant} }
+
+func args(now time.Time, t config.Tenant, op string, amount int64) []any {
+	return []any{now.UnixMilli(), t.TPM, t.Burst, op, amount}
+}
+
+// wrapErr keeps context.DeadlineExceeded visible to errors.Is, so the gateway labels the
+// error as a timeout even when go-redis reports a net error instead.
+func wrapErr(ctx context.Context, op, tenant string, err error) error {
+	if cerr := ctx.Err(); cerr != nil && !errors.Is(err, cerr) {
+		return fmt.Errorf("redis: %s %q: %w: %w", op, tenant, cerr, err)
+	}
+	return fmt.Errorf("redis: %s %q: %w", op, tenant, err)
+}
+
+// Usage is one tenant's net token usage to push with PushUsage.
+type Usage struct {
+	Tenant config.Tenant
+	// Used is the net number of tokens consumed since the last push: reserves minus
+	// refunds plus extra charges. Negative for a net refund.
+	Used int64
+}
+
+// PushUsage is strategy B's sync: for each tenant it refills the shared bucket (the same one
+// strategy A uses) up to now, deducts Used (the balance may go negative; a net refund is
+// capped at burst) and returns the new balance. All tenants go in one pipelined round trip.
+//
+// balance[i] and errs[i] belong to usage[i]. A tenant with errs[i] != nil was not updated
+// unless the error is a timeout, in which case Redis may or may not have applied it.
+func PushUsage(ctx context.Context, client goredis.UniversalClient, now time.Time, usage []Usage) (balance []float64, errs []error) {
+	balance = make([]float64, len(usage))
+	errs = make([]error, len(usage))
+	cmds := make([]*goredis.Cmd, len(usage))
+	// EVALSHA first; any tenant whose Redis answers NOSCRIPT (e.g. after a restart) is
+	// retried with EVAL, which also loads the script.
+	pipe := func(eval func(goredis.Pipeliner, int) *goredis.Cmd, idx []int) {
+		_, _ = client.Pipelined(ctx, func(p goredis.Pipeliner) error {
+			for _, i := range idx {
+				cmds[i] = eval(p, i)
+			}
+			return nil
+		})
+	}
+	all := make([]int, len(usage))
+	for i := range all {
+		all[i] = i
+	}
+	pipe(func(p goredis.Pipeliner, i int) *goredis.Cmd {
+		u := usage[i]
+		return bucketScript.EvalSha(ctx, p, keys(u.Tenant.ID), args(now, u.Tenant, "sync", -u.Used)...)
+	}, all)
+	var retry []int
+	for i, c := range cmds {
+		if goredis.HasErrorPrefix(c.Err(), "NOSCRIPT") {
+			retry = append(retry, i)
+		}
+	}
+	if len(retry) > 0 {
+		pipe(func(p goredis.Pipeliner, i int) *goredis.Cmd {
+			u := usage[i]
+			return bucketScript.Eval(ctx, p, keys(u.Tenant.ID), args(now, u.Tenant, "sync", -u.Used)...)
+		}, retry)
+	}
+	for i, c := range cmds {
+		s, err := c.Text()
+		if err == nil {
+			balance[i], err = strconv.ParseFloat(s, 64)
+		}
+		if err != nil {
+			errs[i] = wrapErr(ctx, "sync", usage[i].Tenant.ID, err)
+		}
+	}
+	return balance, errs
 }

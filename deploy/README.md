@@ -20,7 +20,8 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
   this cluster, so any Compose command works.
 - To switch `LIMITER`, run `up -d` again with the new value; Compose recreates the gateways.
 - Per-run env vars: `LIMITER` (`memory` | `none` | `redis` | `sync` | `gossip`), `ON_LIMITER_ERROR`
-  (`open` | `closed`, default `open`), `SIZING_PROMPT` (C only, default 262), `TIME_SCALE`
+  (`open` | `closed`, default `open`), `SYNC_INTERVAL` (B only, Δ, default `100ms`),
+  `SIZING_PROMPT` (C only, default 262), `TIME_SCALE`
   (mock workers' delay multiplier, default 1; 0 = no delay).
 - `STANDIN=1` replaces gateways and workers with a plain HTTP server (`traefik/whoami`) to
   test the LB, network and failover without our images.
@@ -94,7 +95,7 @@ The gateway must read these (directly or as flag defaults):
 | `NODE_ID` | `gw-i` |
 | `NODES` | `gw-1,…,gw-N`, same on every gateway |
 | `SEEDS` | `gw-1:7946,gw-2:7946` |
-| `LIMITER`, `ON_LIMITER_ERROR`, `SIZING_PROMPT` | from the host |
+| `LIMITER`, `ON_LIMITER_ERROR`, `SYNC_INTERVAL`, `SIZING_PROMPT` | from the host |
 | `LISTEN_ADDR` | `:8080` |
 | `TENANTS_CONFIG` | `/etc/tokengate/tenants.yaml` (from `config/tenants.yaml`) |
 | `REDIS_ADDR` | `redis:6379` |

@@ -23,6 +23,7 @@ import (
 
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/config"
 	"github.com/vspwang/CS6650-FinalProject-TokenGate/gateway"
+	synclimiter "github.com/vspwang/CS6650-FinalProject-TokenGate/limiter/sync"
 )
 
 func main() {
@@ -47,6 +48,8 @@ func run() error {
 		promptOverhead = flag.Int64("prompt-overhead", envInt("PROMPT_OVERHEAD", 0), "tokens added to every prompt estimate for the chat template, ~30 for Ollama (PROMPT_OVERHEAD)")
 		drainDelay     = flag.Duration("drain-delay", envDuration("DRAIN_DELAY", time.Second), "how long /healthz fails before the server stops, so the load balancer notices (DRAIN_DELAY)")
 		shutdownWait   = flag.Duration("shutdown-timeout", envDuration("SHUTDOWN_TIMEOUT", 5*time.Second), "how long to let running streams finish on shutdown (SHUTDOWN_TIMEOUT)")
+		syncInterval   = flag.Duration("sync-interval", envDuration("SYNC_INTERVAL", synclimiter.DefaultSyncInterval), "sync only: Δ, how often each node syncs with Redis (SYNC_INTERVAL)")
+		clusterSize    = flag.Int("cluster-size", int(envInt("CLUSTER_SIZE", int64(max(1, len(splitList(os.Getenv("NODES"))))))), "sync only: N, the number of gateways sharing the quota (CLUSTER_SIZE; default: the number of NODES, else 1)")
 	)
 	flag.Parse()
 
@@ -62,9 +65,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	lim, strategy, err := newLimiter(*limiterName, cfg)
+	lim, strategy, err := newLimiter(*limiterName, cfg, limiterOptions{SyncInterval: *syncInterval, ClusterSize: *clusterSize})
 	if err != nil {
 		return err
+	}
+	if strategy == "sync" {
+		slog.Info("strategy B settings", "sync_interval", *syncInterval, "cluster_size", *clusterSize)
 	}
 
 	var reqLog *gateway.LogWriter
