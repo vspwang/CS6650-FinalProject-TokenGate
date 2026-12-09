@@ -17,8 +17,9 @@
 //
 // If a sync fails for a tenant, that tenant falls back to a fixed share of the quota on this
 // node: capacity max(burst/N, req), refill tpm/N, starting from its current local balance.
-// Usage in fallback is not pushed later (the fixed share is its own accounting); the usage
-// recorded before the failure is. The next successful sync ends the fallback.
+// Its net usage keeps accumulating meanwhile, and the first successful sync after Redis
+// returns pushes all of it, so the shared bucket learns what was spent during the outage
+// (and may go into debt, which refill repays). That sync also ends the fallback.
 package sync
 
 import (
@@ -45,6 +46,12 @@ const DefaultSyncInterval = 100 * time.Millisecond
 
 // closeSyncTimeout bounds the final push Close makes.
 const closeSyncTimeout = 100 * time.Millisecond
+
+// minSyncTimeout is the shortest timeout a loop sync gets; otherwise it is Δ. A very short
+// Δ (the experiments sweep down to a few ms) would otherwise time out healthy round trips
+// under load, putting tenants in fallback and, when Redis had already applied the push,
+// counting that usage twice. Δ itself, the time between syncs, is not changed.
+const minSyncTimeout = 50 * time.Millisecond
 
 // ErrUnknownTenant is returned for a tenant that is not in the config.
 var ErrUnknownTenant = errors.New("sync: unknown tenant")
@@ -76,7 +83,7 @@ type bucket struct {
 
 	tokens   float64   // may go negative after an overrun or a debt-carrying sync
 	last     time.Time // when tokens was last refilled
-	pending  int64     // net usage not yet pushed
+	pending  int64     // net usage not yet pushed, fallback included
 	fallback bool      // last sync failed: running on the fixed share
 }
 
@@ -103,7 +110,7 @@ func WithClusterSize(n int) Option { return func(l *Limiter) { l.n = n } }
 // which syncs once immediately and then every Δ. It does not wait for Redis: a node that
 // cannot reach Redis on its first sync goes straight to the fallback. The limiter takes
 // ownership of client: Close closes it. Create the client with ContextTimeoutEnabled so a
-// slow Redis cannot hold a sync past Δ.
+// slow Redis cannot hold a sync past its timeout (max(Δ, 50 ms)).
 func New(cfg *config.Config, client goredis.UniversalClient, opts ...Option) (*Limiter, error) {
 	if cfg == nil || len(cfg.Tenants) == 0 {
 		return nil, errors.New("sync: config has no tenants")
@@ -185,9 +192,7 @@ func (l *Limiter) Reserve(_ context.Context, tenant string, n int64) (bool, erro
 		return false, nil
 	}
 	b.tokens -= float64(n)
-	if !b.fallback {
-		b.pending += n
-	}
+	b.pending += n
 	return true, nil
 }
 
@@ -206,9 +211,7 @@ func (l *Limiter) Reconcile(_ context.Context, tenant string, reserved, actual i
 	defer l.mu.Unlock()
 	b.refill(l.now())
 	b.tokens = min(b.cap, b.tokens+float64(reserved-actual))
-	if !b.fallback {
-		b.pending -= reserved - actual
-	}
+	b.pending -= reserved - actual
 	return nil
 }
 
@@ -290,7 +293,7 @@ func (l *Limiter) loop() {
 	t := time.NewTicker(l.interval)
 	defer t.Stop()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), l.interval)
+		ctx, cancel := context.WithTimeout(context.Background(), max(l.interval, minSyncTimeout))
 		_ = l.Sync(ctx) // failures switch tenants to fallback and are logged there
 		cancel()
 		select {

@@ -31,9 +31,16 @@ checked is (N-1)·max(burst/N, req) + tpm·Δ. The excess becomes debt in the sh
 repaid by refill, so it does not accumulate.
 
 **Fallback (#18).** If a tenant's sync fails, that tenant runs on a fixed share on this node:
-capacity max(burst/N, req), refill tpm/N, starting from its current local balance. Usage during
-the fallback is not pushed later; usage from before the failure is. The next successful sync
-ends it. `Reserve` never fails because Redis is down; only an unknown tenant is an error.
+capacity max(burst/N, req), refill tpm/N, starting from its current local balance. Its net
+usage keeps accumulating, and the first successful sync after Redis returns pushes all of it
+and ends the fallback. The shared bucket then knows what was spent during the outage and may go
+into debt (by up to the outage's refill, since the bucket caps at burst meanwhile), which
+refill repays. `Reserve` never fails because Redis is down; only an unknown tenant is an error.
+
+**Timeouts and double counting.** A loop sync times out after max(Δ, 50 ms). A sync that times
+out is retried with the next one, but Redis may already have applied it; that usage is then
+counted twice (the error is toward rejecting, never toward overshoot). The 50 ms floor keeps a
+short Δ from timing out healthy round trips.
 A node also starts on a full share before its first sync, so a restarted node can spend up to
 one share before it learns the global balance.
 

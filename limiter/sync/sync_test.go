@@ -297,13 +297,71 @@ func TestFallbackAndRecovery(t *testing.T) {
 	if testutil.ToFloat64(metrics.SyncLastSuccess) < before {
 		t.Fatal("sync last-success timestamp not updated")
 	}
-	// Redis got the 10000 used before the outage (and a minute of refill, capped), not the
-	// fallback usage: 60000 - 10000.
-	if got := mr.HGet(redislimiter.KeyPrefix+"t", "tokens"); got != "50000" {
-		t.Fatalf("global tokens = %q, want 50000", got)
+	// Redis got everything: 10000 from before the outage plus 50000 spent on the fixed share
+	// (the reconcile was net zero), against a bucket a minute of refill kept at 60000.
+	if got := mr.HGet(redislimiter.KeyPrefix+"t", "tokens"); got != "0" {
+		t.Fatalf("global tokens = %q, want 0", got)
 	}
-	mustReserve(t, l, "t", 25001, false) // share 50000 / 2
-	mustReserve(t, l, "t", 25000, true)
+	mustReserve(t, l, "t", 1, false) // share 0 / 2
+}
+
+// Usage on the fixed share is pushed by the first sync after Redis returns, even when it
+// puts the shared bucket into debt.
+func TestFallbackUsagePushedOnRecovery(t *testing.T) {
+	cfg := parse(t, "tenants:\n  t: {tpm: 60000, max_tokens: 1024}\n")
+	mr := miniredis.RunT(t)
+	clk := newFakeClock()
+	a := newManual(t, cfg, mr.Addr(), clk.Now, 2)
+	b := newManual(t, cfg, mr.Addr(), clk.Now, 2)
+	defer a.Close()
+	defer b.Close()
+	mustSync(t, a)
+	mustSync(t, b)
+
+	mr.Close()
+	for _, l := range []*Limiter{a, b} {
+		if err := l.Sync(context.Background()); err == nil || !l.Fallback("t") {
+			t.Fatalf("Sync with Redis down = %v, fallback %v; want an error and fallback", err, l.Fallback("t"))
+		}
+	}
+	// A minute-long outage: each node spends its full fixed share (30000), refills tpm/N
+	// (30000) and spends it again, with one partly refunded request in between.
+	for _, l := range []*Limiter{a, b} {
+		mustReserve(t, l, "t", 30000, true)
+		if err := l.Reconcile(context.Background(), "t", 30000, 29000); err != nil {
+			t.Fatal(err)
+		}
+		mustReserve(t, l, "t", 1000, true)
+	}
+	clk.Advance(time.Minute)
+	for _, l := range []*Limiter{a, b} {
+		mustReserve(t, l, "t", 30000, true)
+	}
+
+	if err := mr.Restart(); err != nil {
+		t.Fatal(err)
+	}
+	// Each node pushes its 60000. The bucket refilled to burst (60000) during the outage, so
+	// the first push empties it and the second puts it 60000 in debt.
+	mustSync(t, a)
+	if got := mr.HGet(redislimiter.KeyPrefix+"t", "tokens"); got != "0" {
+		t.Fatalf("global tokens after a's push = %q, want 0", got)
+	}
+	mustSync(t, b)
+	if got := mr.HGet(redislimiter.KeyPrefix+"t", "tokens"); got != "-60000" {
+		t.Fatalf("global tokens after b's push = %q, want -60000", got)
+	}
+	if a.Fallback("t") || b.Fallback("t") || testutil.ToFloat64(metrics.FallbackActive) != 0 {
+		t.Fatal("fallback still active after Redis came back")
+	}
+	mustReserve(t, b, "t", 1, false) // share -60000 / 2
+	mustSync(t, a)
+	mustReserve(t, a, "t", 1, false)
+	// The debt is repaid by refill: after two minutes the bucket is back at 60000.
+	clk.Advance(2 * time.Minute)
+	mustSync(t, a)
+	mustReserve(t, a, "t", 30001, false)
+	mustReserve(t, a, "t", 30000, true)
 }
 
 // Reserve never returns an error because Redis is unreachable, even before the first sync.
@@ -329,9 +387,7 @@ func TestReserveWithoutRedis(t *testing.T) {
 func TestLoopSyncsAndCloseStops(t *testing.T) {
 	cfg := parse(t, "tenants:\n  t: {tpm: 60000, max_tokens: 1024}\n")
 	mr := miniredis.RunT(t)
-	// Δ is also each sync's timeout; 50 ms keeps -race from timing a sync out, which would
-	// put the tenant in fallback and make the final balance depend on timing.
-	l, err := New(cfg, newClient(mr.Addr()), WithSyncInterval(50*time.Millisecond))
+	l, err := New(cfg, newClient(mr.Addr()), WithSyncInterval(5*time.Millisecond))
 	if err != nil {
 		t.Fatal(err)
 	}
