@@ -46,8 +46,15 @@ func newLimiter(name string, cfg *config.Config) (limiter.Limiter, string, error
 		}
 		// ContextTimeoutEnabled: the gateway's --limiter-timeout (and the limiter's own 50 ms)
 		// bound each call. MaxRetries -1: a retried EVALSHA after a lost reply could take the
-		// tokens twice; a failed call goes to --on-limiter-error instead.
-		client := goredis.NewClient(&goredis.Options{Addr: addr, ContextTimeoutEnabled: true, MaxRetries: -1})
+		// tokens twice; a failed call goes to --on-limiter-error instead. DialerRetries 1: with
+		// go-redis's default dial retries (100 ms apart) a down Redis looks like a timeout and
+		// every call waits the full timeout; one attempt fails at once with connection refused.
+		client := goredis.NewClient(&goredis.Options{
+			Addr:                  addr,
+			ContextTimeoutEnabled: true,
+			MaxRetries:            -1,
+			DialerRetries:         1,
+		})
 		l, err := redislimiter.New(cfg, client)
 		if err != nil {
 			client.Close()
