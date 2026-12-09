@@ -1,0 +1,3 @@
+fault,target,ok,t_s,first_unhealthy_s,recovered_s,recovery_s,unhealthy_bins
+partition,"gw-1,gw-2,gw-3|gw-4,gw-5",true,170.764,181,359,188.236,64
+heal,all,true,350.664,350,359,8.336,2

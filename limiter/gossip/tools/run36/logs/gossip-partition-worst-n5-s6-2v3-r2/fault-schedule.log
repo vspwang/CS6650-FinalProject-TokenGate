@@ -1,0 +1,2 @@
+partition gw-1,gw-2|gw-3,gw-4,gw-5 ok=true ts_ns=1796842816616922000
+heal all ok=true ts_ns=1796842996572041000
