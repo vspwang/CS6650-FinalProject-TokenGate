@@ -30,7 +30,9 @@ x-gateway: &gateway
     TENANTS_CONFIG: /etc/tokengate/tenants.yaml
     REDIS_ADDR: redis:6379
     WORKERS: http://worker-1:8000,http://worker-2:8000,http://worker-3:8000,http://worker-4:8000
-    # Strategy C only
+    # Strategy B: Δ (sync interval); N defaults to the number of NODES
+    SYNC_INTERVAL: \${SYNC_INTERVAL:-100ms}
+    # Strategy C (and B's cluster size)
     NODES: ${nodes}
     SEEDS: gw-1:7946,gw-2:7946
     SIZING_PROMPT: \${SIZING_PROMPT:-262}

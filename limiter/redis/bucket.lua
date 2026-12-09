@@ -4,10 +4,13 @@
 -- ARGV[1]  now, Unix ms, from the gateway's clock (never Redis TIME)
 -- ARGV[2]  tpm: refill rate, tokens per minute
 -- ARGV[3]  burst: bucket capacity
--- ARGV[4]  op: "reserve" or "reconcile"
--- ARGV[5]  amount: reserve -> n to take; reconcile -> reserved - actual (may be negative)
+-- ARGV[4]  op: "reserve", "reconcile" or "sync"
+-- ARGV[5]  amount: reserve -> n to take; reconcile -> reserved - actual (may be negative);
+--          sync -> minus a node's net usage since its last sync (strategy B)
 --
--- Returns 1 if applied, 0 if a reserve was rejected (the bucket is then left unchanged).
+-- reserve and reconcile return 1 if applied, 0 if a reserve was rejected (the bucket is then
+-- left unchanged). sync applies the amount like reconcile and returns the new balance as a
+-- string (a Lua number reply would be truncated to an integer).
 
 local now    = tonumber(ARGV[1])
 local rate   = tonumber(ARGV[2]) / 60000 -- tokens per ms
@@ -33,7 +36,7 @@ if op == 'reserve' then
     return 0
   end
   tokens = tokens - amount
-elseif op == 'reconcile' then
+elseif op == 'reconcile' or op == 'sync' then
   tokens = math.min(burst, tokens + amount)
 else
   return redis.error_reply('unknown op ' .. tostring(op))
@@ -43,4 +46,7 @@ redis.call('HSET', KEYS[1], 'tokens', string.format('%.17g', tokens), 'ts', stri
 -- Once the bucket would have refilled to burst, the key is equivalent to a missing one, so
 -- let it expire then (plus a minute of slack) to keep idle tenants from piling up.
 redis.call('PEXPIRE', KEYS[1], math.ceil((burst - tokens) / rate) + 60000)
+if op == 'sync' then
+  return string.format('%.17g', tokens)
+end
 return 1

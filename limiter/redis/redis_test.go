@@ -132,3 +132,22 @@ func TestStateSharedAcrossInstances(t *testing.T) {
 		t.Fatalf("tokens = %q, want 0", got)
 	}
 }
+
+// fakeTimeout is a net.Error that reports a timeout.
+type fakeTimeout struct{}
+
+func (fakeTimeout) Error() string   { return "i/o timeout" }
+func (fakeTimeout) Timeout() bool   { return true }
+func (fakeTimeout) Temporary() bool { return true }
+
+// The socket deadline can fire just before the context's timer marks it done; that net
+// timeout must still be reported as context.DeadlineExceeded (the flake behind this test).
+func TestNetTimeoutReportedAsDeadline(t *testing.T) {
+	err := wrapErr(context.Background(), "reserve", "acme", &net.OpError{Op: "read", Net: "tcp", Err: fakeTimeout{}})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("wrapErr(net timeout) = %v, want context.DeadlineExceeded", err)
+	}
+	if err := wrapErr(context.Background(), "reserve", "acme", errors.New("connection refused")); errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("wrapErr(non-timeout) = %v, must not be a deadline", err)
+	}
+}
