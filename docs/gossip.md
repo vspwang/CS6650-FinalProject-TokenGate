@@ -5,7 +5,7 @@
 Strategy C limits each tenant's tokens per minute **without Redis**. The quota is split among the gateway nodes. Nodes pass tokens to each other directly when one runs short. memberlist (SWIM gossip) only tells nodes who is alive.
 
 - **Where the code lives:** `limiter/gossip/` (core logic in `core/`, messages in `wire/`, memberlist in `mlnet/`). In `main` so far: `mlnet/` (PR #51), `core/` and `wire/` (PR #55), the node layer (`node.go`, PR #59), the simulator (`sim/` and `memnet/`) and the adapter (`adapter.go`).
-- **Built and tested locally** on one laptop: in-process, as 5 processes, and as 5 Docker containers (a C-only rehearsal, without the gateway). Behind the team's gateway on the laptop (3 gateways and the mock worker), then once on the team's Compose cluster in laptop Docker (5 gateways, 2026-12-01: holders as in §2, a cut with the per-side refusals of §6); **the cluster experiments themselves are still to come.** Numbers below say where they come from.
+- **Built and tested locally** on one laptop: in-process, as 5 processes, and as 5 Docker containers (a C-only rehearsal, without the gateway). Behind the team's gateway on the laptop (3 gateways and the mock worker), then once on the team's Compose cluster in laptop Docker (5 gateways, 2026-12-01: holders as in §2, a cut with the per-side refusals of §6); the partition experiment (#36) then ran 12 times on that cluster (§6); the other cluster experiments are still to come. Numbers below say where they come from.
 - **More detail:** Hanyu keeps the full design notes (every choice with its reasons, the tests and the results) and can add them to the repo; ask if you want the reasoning behind a pick.
 
 ## 1. Words
@@ -103,7 +103,7 @@ Two ways to get tokens from another node:
 - **Simulation evidence:** 1,000 simulated runs with message loss, duplicates, delay, partitions and crash/restart, with and without loans: 0 violations. Six deliberately broken versions are all caught.
 - **Live evidence:** 5 live nodes (one process, mock network and real sockets): 0 violations.
 - **Partition prediction and rehearsal:** in simulation (320 runs) and on a C-only laptop-Docker cluster cut with `iptables`, neither side overshot, and a side holding none of a tenant's holders admitted none of that tenant's requests during the cut. Detection took 5–6 s on the larger side (from when the cut was in place) and 14–21 s on a 2-node side; the sides merged 0.9–2.3 s after the heal.
-- **Not yet measured on the team's cluster:** issue #36.
+- **On the team's cluster (#36, 12 runs, data in `limiter/gossip/tools/run36/`):** 0 overshoot tokens in every run. During the cut, a side holding none of a tenant's holders falsely rejected 100% of that tenant, and a side with a holder 0–2.8%; tenant-large (k = 5) lost 0.1–0.8%. In the worst case (20-token prompts, `max_tokens` 4,096) tenant-large was also refused 10.5–10.9% before any cut: each holder's 12,000-token share fits only two 4,116-token reservations, and a `take` asks one holder for the whole amount.
 
 **Cost of this design:** C never overshoots beyond the estimate error of lost extra charges, but it pays in false rejections. A crashed holder's share is idle until it restarts. In a partition, a side without a tenant's holders rejects that tenant. Taking over a "dead" node's share would be unsafe, because a partitioned node only *looks* dead and keeps spending.
 

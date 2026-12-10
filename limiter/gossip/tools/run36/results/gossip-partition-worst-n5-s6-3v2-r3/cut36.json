@@ -1,0 +1,213 @@
+{
+ "cells": [
+  {
+   "phase": "after",
+   "side": "A",
+   "tenant": "tenant-large",
+   "n": 279,
+   "admitted": 273,
+   "ref_admitted": 279,
+   "false_rejections": 6,
+   "never_fits": 0,
+   "rejected_quota": 6
+  },
+  {
+   "phase": "after",
+   "side": "A",
+   "tenant": "tenant-medium",
+   "n": 52,
+   "rejected_quota": 5,
+   "ref_admitted": 50,
+   "false_rejections": 3,
+   "never_fits": 0,
+   "admitted": 47
+  },
+  {
+   "phase": "after",
+   "side": "A",
+   "tenant": "tenant-small",
+   "n": 10,
+   "admitted": 9,
+   "ref_admitted": 9,
+   "false_rejections": 0,
+   "never_fits": 0,
+   "rejected_quota": 1
+  },
+  {
+   "phase": "after",
+   "side": "B",
+   "tenant": "tenant-large",
+   "n": 192,
+   "admitted": 188,
+   "ref_admitted": 192,
+   "false_rejections": 4,
+   "never_fits": 0,
+   "rejected_quota": 4
+  },
+  {
+   "phase": "after",
+   "side": "B",
+   "tenant": "tenant-medium",
+   "n": 31,
+   "admitted": 30,
+   "ref_admitted": 31,
+   "false_rejections": 1,
+   "never_fits": 0,
+   "rejected_quota": 1
+  },
+  {
+   "phase": "after",
+   "side": "B",
+   "tenant": "tenant-small",
+   "n": 5,
+   "admitted": 5,
+   "ref_admitted": 5,
+   "false_rejections": 0,
+   "never_fits": 0
+  },
+  {
+   "phase": "before",
+   "side": "A",
+   "tenant": "tenant-large",
+   "n": 55,
+   "admitted": 50,
+   "ref_admitted": 55,
+   "false_rejections": 5,
+   "never_fits": 0,
+   "rejected_quota": 5
+  },
+  {
+   "phase": "before",
+   "side": "A",
+   "tenant": "tenant-medium",
+   "n": 3,
+   "admitted": 3,
+   "ref_admitted": 3,
+   "false_rejections": 0,
+   "never_fits": 0
+  },
+  {
+   "phase": "before",
+   "side": "A",
+   "tenant": "tenant-small",
+   "n": 1,
+   "admitted": 1,
+   "ref_admitted": 1,
+   "false_rejections": 0,
+   "never_fits": 0
+  },
+  {
+   "phase": "before",
+   "side": "B",
+   "tenant": "tenant-large",
+   "n": 31,
+   "admitted": 27,
+   "ref_admitted": 31,
+   "false_rejections": 4,
+   "never_fits": 0,
+   "rejected_quota": 4
+  },
+  {
+   "phase": "before",
+   "side": "B",
+   "tenant": "tenant-medium",
+   "n": 8,
+   "admitted": 8,
+   "ref_admitted": 8,
+   "false_rejections": 0,
+   "never_fits": 0
+  },
+  {
+   "phase": "during",
+   "side": "A",
+   "tenant": "tenant-large",
+   "n": 365,
+   "admitted": 363,
+   "ref_admitted": 365,
+   "false_rejections": 2,
+   "never_fits": 0,
+   "rejected_quota": 2
+  },
+  {
+   "phase": "during",
+   "side": "A",
+   "tenant": "tenant-medium",
+   "n": 57,
+   "rejected_quota": 57,
+   "ref_admitted": 57,
+   "false_rejections": 57,
+   "never_fits": 0
+  },
+  {
+   "phase": "during",
+   "side": "A",
+   "tenant": "tenant-small",
+   "n": 15,
+   "admitted": 14,
+   "ref_admitted": 14,
+   "false_rejections": 0,
+   "never_fits": 0,
+   "rejected_quota": 1
+  },
+  {
+   "phase": "during",
+   "side": "B",
+   "tenant": "tenant-large",
+   "n": 250,
+   "admitted": 247,
+   "ref_admitted": 250,
+   "false_rejections": 3,
+   "never_fits": 0,
+   "rejected_quota": 3
+  },
+  {
+   "phase": "during",
+   "side": "B",
+   "tenant": "tenant-medium",
+   "n": 37,
+   "admitted": 37,
+   "ref_admitted": 37,
+   "false_rejections": 0,
+   "never_fits": 0
+  },
+  {
+   "phase": "during",
+   "side": "B",
+   "tenant": "tenant-small",
+   "n": 5,
+   "rejected_quota": 5,
+   "ref_admitted": 4,
+   "false_rejections": 4,
+   "never_fits": 0
+  }
+ ],
+ "recovery_s": [
+  {
+   "tenant": "tenant-medium",
+   "side": "A",
+   "first_admitted": 3.755855212,
+   "first_request": 3.090634211
+  },
+  {
+   "tenant": "tenant-small",
+   "side": "B",
+   "first_admitted": 34.087723087,
+   "first_request": 34.087723087
+  }
+ ],
+ "bound": {
+  "tenant-large": {
+   "max_deficit_tokens": 0.0,
+   "admissions_in_deficit": 0
+  },
+  "tenant-medium": {
+   "max_deficit_tokens": 0.0,
+   "admissions_in_deficit": 0
+  },
+  "tenant-small": {
+   "max_deficit_tokens": 0.0,
+   "admissions_in_deficit": 0
+  }
+ },
+ "cut_s": 179.877701
+}
