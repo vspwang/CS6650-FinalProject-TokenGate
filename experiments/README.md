@@ -13,6 +13,7 @@ Experiment runner, overshoot analysis from merged gateway logs, and plots (#28, 
 | `raw/` | Per-request files (gitignored) |
 | [`baseline/`](baseline/) | No-limiter latency baseline (#28) |
 | [`normal/`](normal/) | Normal load: A, B, C near and below quota (#32) |
+| [`spike/`](spike/) | Single-tenant spike: A, B, C, against #32 as the control group; per-phase analysis (#33) |
 | [`redis_crash/`](redis_crash/) | Redis crash: A closed / A open / B fallback (#35) |
 | [`preliminary/`](preliminary/) | Pre-build measurements: BurstGPT stats, Ollama bench, estimate error |
 
@@ -57,7 +58,7 @@ gateway's own) and `-max-tokens none` (the gateway reserves the tenant default, 
 |---|---|---|---|
 | `normal` | hour 540 at speed 6: ~0.94× every tenant's quota on average, bursts above. `SPEED=3`: ~0.47× | — | #32 |
 | `overload` | hour 450 (the #28 window) at speed 6: ~11× quota | — | sanity, #37 |
-| `spike` | `normal` + tenant-medium at 10× its quota for 100 s (wall 200-300 s) | — | #33 |
+| `spike` | `normal` + tenant-medium at 10× its quota for 100 s (wall 200-300 s from the replay start; 190-290 s in `timeseries.csv`, which counts from the first admission) | — | #33 |
 | `gw-crash` | `normal` | 180 `gw-kill 3`, 360 `gw-start 3` | #34 |
 | `redis-crash` | `normal` | 180 `redis-kill` (state lost), 360 `redis-start` | #35 |
 | `redis-cut` | `normal` | 180 `redis-down` (Toxiproxy), 360 `redis-up` | #35 |

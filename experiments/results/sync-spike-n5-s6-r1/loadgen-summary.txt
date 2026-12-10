@@ -1,0 +1,13 @@
+loadgen: replaying 1635 entries from experiments/raw/sync-spike-n5-s6-r1/replay.csv to http://localhost:8080 at 6x (trace end at 9m58s wall time)
+loadgen: wrote 1635 rows to experiments/raw/sync-spike-n5-s6-r1/loadgen.csv
+         tenant    ok  rejected_429  http_error  stream_incomplete  transport_error  timeout  canceled  client_dropped  total
+   tenant-large  1163             9           0                  0                0        0         0               0   1172
+  tenant-medium   200           227           0                  0                0        0         0               0    427
+   tenant-small    34             2           0                  0                0        0         0               0     36
+            all  1397           238           0                  0                0        0         0               0   1635
+
+wall time 9m48.341s
+ms; ttft and total over ok requests, send lag over every request sent:
+ttft       n=1397  p50=3.020  p95=24.392  p99=38.139  max=75.109
+total      n=1397  p50=3.163  p95=41.871  p99=48.981  max=86.357
+send lag   n=1635  p50=2.178  p95=2.307  p99=2.554  max=6.241

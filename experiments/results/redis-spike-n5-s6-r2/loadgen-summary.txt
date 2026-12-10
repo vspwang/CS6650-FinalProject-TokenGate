@@ -1,0 +1,13 @@
+loadgen: replaying 1635 entries from experiments/raw/redis-spike-n5-s6-r2/replay.csv to http://localhost:8080 at 6x (trace end at 9m58s wall time)
+loadgen: wrote 1635 rows to experiments/raw/redis-spike-n5-s6-r2/loadgen.csv
+         tenant    ok  rejected_429  http_error  stream_incomplete  transport_error  timeout  canceled  client_dropped  total
+   tenant-large  1164             8           0                  0                0        0         0               0   1172
+  tenant-medium   199           228           0                  0                0        0         0               0    427
+   tenant-small    34             2           0                  0                0        0         0               0     36
+            all  1397           238           0                  0                0        0         0               0   1635
+
+wall time 9m48.341s
+ms; ttft and total over ok requests, send lag over every request sent:
+ttft       n=1397  p50=4.114  p95=24.210  p99=35.218  max=43.202
+total      n=1397  p50=4.201  p95=38.836  p99=47.599  max=50.003
+send lag   n=1635  p50=2.201  p95=2.366  p99=2.678  max=5.641
