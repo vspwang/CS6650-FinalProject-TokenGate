@@ -9,7 +9,11 @@ CELLS = [("worst", "3v2"), ("worst", "2v3"), ("normal", "3v2"), ("normal", "2v3"
 
 
 def rid(w, c, r):
-    return f"gossip-partition-worst-n5-s6-{c}-r{r}" if w == "worst" else f"gossip-partition-n5-s6-{c}-r{r}"
+    prefix = "gossip-partition-worst-n5-s6-" if w == "worst" else "gossip-partition-n5-s6-"
+    found = [i for i in rows if i.startswith(prefix) and i.endswith(f"{c}-r{r}")]
+    if len(found) > 1:
+        sys.exit(f"more than one run for {w} {c} rep {r} in {D}: {found}")
+    return found[0] if found else None
 
 
 def span(xs):
