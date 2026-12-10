@@ -90,6 +90,9 @@ repetitions when they differ).
   single limiter scores 0 on both, up to 50 ms of timing slack.
 - **Overshoot %** = overshoot tokens / allowed tokens, where allowed = burst + tpm × span / 60.
 - **Gateway TTFT** is from the gateway logs, over admitted requests, nearest-rank percentiles.
+- **Times** (t ≈ 498 s, 379 s, ...) are `timeseries.csv`'s `t_s`: seconds since the run's first
+  admitted request, as in `usage_near.png`. The replay started 10 s earlier near quota (20 s below
+  it): hour 540's first request is at trace second 60.
 - The repetitions differ only by timing: with `TIME_SCALE=0` the same open-loop replay arrives
   at the same moments, so most cells vary by 0–2 requests across repetitions.
 

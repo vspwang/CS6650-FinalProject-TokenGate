@@ -241,16 +241,19 @@ def plot_usage(plt, runs, path, load="near", rep=1):
         ax.text(0.0, 1.27, t, transform=ax.transAxes, fontsize=10, color=INK, weight="bold")
         ax.set_ylim(bottom=0)
         style(ax)
-    axes[-1].set_xlabel("seconds since the replay started", color=MUTED, fontsize=9)
+    # timeseries.csv's t_s counts from the run's first admitted request (analyze.py), not from the
+    # start of the replay: hour 540's first request is at trace second 60, so it goes out 60 / speed
+    # seconds in (10 s at speed 6).
+    axes[-1].set_xlabel("seconds since the first admitted request (timeseries.csv t_s)", color=MUTED, fontsize=9)
     handles = [Line2D([], [], color=COLOR[s], lw=2, label=LABEL[s]) for s in series]
     handles += [Line2D([], [], color=MUTED, lw=0, marker="x", markersize=7, label="false rejection"),
                 Line2D([], [], color=MUTED, lw=0, marker="^", markersize=7, label="overshoot"),
                 Line2D([], [], color=MUTED, lw=1, ls=(0, (4, 3)), label="tpm")]
     fig.legend(handles=handles, loc="upper center", ncol=6, frameon=False, fontsize=8.5, labelcolor=INK)
-    fig.text(0.01, 0.005, f"Repetition {rep}, {LOAD_LABEL[load]}. A token bucket allows up to burst + tpm "
-             "in any 60 s, so a line above tpm is not by itself overshoot; the markers are the scored events.",
-             fontsize=7.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.02, 1, 0.95), h_pad=2.6)
+    fig.text(0.01, 0.005, f"Repetition {rep}, {LOAD_LABEL[load]}; the replay started 10 s before t = 0.\n"
+             "A token bucket allows up to burst + tpm in any 60 s, so a line above tpm is not by itself "
+             "overshoot; the markers are the scored events.", fontsize=7.5, color=MUTED)
+    fig.tight_layout(rect=(0, 0.035, 1, 0.95), h_pad=2.6)
     fig.savefig(path, dpi=150, facecolor=SURFACE)
     plt.close(fig)
 
