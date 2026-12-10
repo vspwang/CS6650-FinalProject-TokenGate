@@ -2,7 +2,8 @@
 
     python3 experiments/redis_crash/analyze.py
 
-Reads logs/<run>/ (written by run.sh) for each of a-closed, a-open, b-sync that exists:
+Reads logs/<run>/ (written by run.sh) for each of a-closed, a-open, b-sync-pre77 (b-sync's run
+before #77, kept for comparison), b-sync that exists:
 meta.json (kill / restart times), gw-*.jsonl.gz (merged per-request gateway logs),
 loadgen.csv.gz, gw-*.stdout.log.gz, redis.stdout.log.gz. Writes results/summary.md, results/summary.csv and
 results/admitted_tokens.png. Needs matplotlib for the plot; everything else is stdlib.
@@ -31,7 +32,8 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, "logs")
 RESULTS = os.path.join(HERE, "results")
-RUNS = [("a-closed", "A, fail closed"), ("a-open", "A, fail open"), ("b-sync", "B, local + sync (Δ = 100 ms)")]
+RUNS = [("a-closed", "A, fail closed"), ("a-open", "A, fail open"),
+        ("b-sync-pre77", "B before #77 (4dd2b89)"), ("b-sync", "B after #77, local + sync (Δ = 100 ms)")]
 PHASES = ["warmup", "steady", "outage", "recovery"]
 RESULTS_KEYS = ["admitted", "rejected_quota", "rejected_limiter_error", "admitted_fail_open"]
 USED = {"admitted", "admitted_fail_open", "worker_error"}
@@ -150,6 +152,11 @@ def analyze(run, label, tenants, rows, md):
         "first_affected_after_kill_s": (min(during) - kill) / 1e9 if during else None,
         "fallback_after_kill_s": [(t - kill) / 1e9 for t in sorted(meta["fallback_ns"]) if t >= kill],
         "recovered_after_restart_s": [(t - restart) / 1e9 for t in sorted(meta["recovered_ns"]) if t >= restart],
+        # Per tenant: the first `admitted` request at or after the restart.
+        "tenant_first_admitted_s": {
+            t: min(((e["admit_ts"] - restart) / 1e9 for e in after if e["tenant"] == t and e["result"] == "admitted"),
+                   default=None)
+            for t in tenants},
     }
 
     for ph, (a, b) in bounds.items():
@@ -242,6 +249,24 @@ def write_md(path, runs, rows, tenants):
           f"| +{rec['redis_ready_s']:.3f} | {f(rec['first_affected_after_kill_s'])} | {f(rec['last_affected_s'])} "
           f"| {f(rec['first_admitted_s'])} | {lst(rec['fallback_after_kill_s'])} | {lst(rec['recovered_after_restart_s'])} |")
     p()
+    b_runs = [x for x in runs if x[0] in ("b-sync-pre77", "b-sync")]
+    if len(b_runs) == 2:
+        p("## B before and after #77")
+        p()
+        p("#77 made the share floor use the real request size and stopped the push after an outage from"
+          " putting the shared bucket into debt. Admitted / all requests per tenant and phase, and the"
+          " first `admitted` request per tenant after `docker start` (s).")
+        p()
+        p("| run | tenant | steady | outage | recovery | used tokens, steady→end | first admitted after restart |")
+        p("|---|---|--:|--:|--:|--:|--:|")
+        for run, label, meta, rec in b_runs:
+            for t in sorted(tenants):
+                get = lambda ph: next(r for r in rows if r["run"] == run and r["phase"] == ph and r["tenant"] == t)
+                cells = [f"{get(ph)['admitted']} / {get(ph)['requests']}" for ph in ("steady", "outage", "recovery")]
+                first = rec["tenant_first_admitted_s"][t]
+                p(f"| {label} | {t} | " + " | ".join(cells) + f" | {get('steady→end')['used_tokens']:,} "
+                  f"| {'never' if first is None else f'{first:.1f}'} |")
+        p()
     p("Exact times (Unix ns):")
     p()
     p("| run | load start | kill | restart | Redis ready |")

@@ -1,0 +1,3 @@
+fault,target,ok,t_s,first_unhealthy_s,recovered_s,recovery_s,unhealthy_bins
+redis-down,redis,true,170.587,189,172,0.0,0
+redis-up,redis,true,350.56,351,,,
