@@ -3,23 +3,30 @@
 // strategy A uses, via limiter/redis.PushUsage) and pulls back the global balance.
 //
 // Reserve and Reconcile never touch Redis. Between syncs a node may spend its share of the
-// last global balance, plus what its share of the refill (tpm/N) adds locally:
+// last global balance, share = remaining/N (negative when the bucket is in debt, which is
+// then split), plus what its share of the refill (tpm/N) adds locally. N is the cluster size.
 //
-//	share(remaining) = max(remaining/N, min(remaining, req))   for remaining > 0
-//	                 = remaining/N                              otherwise (debt is split)
+// One-request floor: remaining/N alone is often smaller than one request (tenant-small:
+// burst 2000, so at N = 5 a share is 400 against ~800-token requests). So a request of n
+// tokens is admitted if
 //
-// where N is the cluster size and req = max_tokens + config.MinPromptTokens, one max-size
-// request. The floor exists because remaining/N alone is often smaller than one request
-// (tenant-small: burst 2000, req 774, so any N >= 3 would reject every request). It lets
-// each node admit one request per sync even then, so the cluster can overshoot by up to
-// (N-1)·req; that overshoot shows up as debt in the shared bucket and is repaid by refill.
-// With N = 1 the floor never applies and the limiter is exact.
+//	spent + n <= max(share, n)   and   n <= remaining
+//
+// where spent is this node's net usage since the last sync: each node may admit one request
+// of any size per sync as long as the global balance had room for it. The cluster can then
+// overshoot by up to (N-1) requests; that shows up as debt in the shared bucket and is
+// repaid by refill. With N = 1 the floor never admits anything the bucket would not, so the
+// limiter is exact.
 //
 // If a sync fails for a tenant, that tenant falls back to a fixed share of the quota on this
-// node: capacity max(burst/N, req), refill tpm/N, starting from its current local balance.
-// Its net usage keeps accumulating meanwhile, and the first successful sync after Redis
-// returns pushes all of it, so the shared bucket learns what was spent during the outage
-// (and may go into debt, which refill repays). That sync also ends the fallback.
+// node: capacity burst/N, refill tpm/N, starting from its current local balance. A request
+// that does not fit is still admitted if the bucket is full (one request, again). Its net
+// usage keeps accumulating meanwhile, and the first successful sync after Redis returns
+// pushes all of it, so the shared bucket learns what was spent during the outage, but that
+// push never takes the shared bucket below 0 (redis.Usage.NoDebt): the fixed share already
+// kept the tenant within quota, while the shared bucket's refill was capped at burst during
+// the outage, so the full usage would leave the tenant in debt for minutes. That sync also
+// ends the fallback.
 package sync
 
 import (
@@ -75,16 +82,18 @@ type Limiter struct {
 }
 
 type bucket struct {
-	t   config.Tenant
-	cap float64 // max(burst/N, req), never above burst
-	req float64 // one max-size request: the share floor
-	tpm float64 // local refill is tpm/N per minute
-	n   float64 // cluster size
+	t     config.Tenant
+	cap   float64 // burst/N: local refill stops here, and the fallback's capacity
+	burst float64
+	tpm   float64 // local refill is tpm/N per minute
+	n     float64 // cluster size
 
-	tokens   float64   // may go negative after an overrun or a debt-carrying sync
-	last     time.Time // when tokens was last refilled
-	pending  int64     // net usage not yet pushed, fallback included
-	fallback bool      // last sync failed: running on the fixed share
+	tokens    float64   // share plus local refill minus spent; may go negative
+	last      time.Time // when tokens was last refilled
+	remaining float64   // global balance returned by the last successful sync
+	spent     int64     // net usage since the last successful sync (the floor's test)
+	pending   int64     // net usage not yet pushed, fallback included
+	fallback  bool      // last sync failed: running on the fixed share
 }
 
 var (
@@ -131,17 +140,17 @@ func New(cfg *config.Config, client goredis.UniversalClient, opts ...Option) (*L
 		if t.TPM <= 0 || t.Burst <= 0 {
 			return nil, fmt.Errorf("sync: tenant %q: tpm and burst must be > 0", id)
 		}
-		n := float64(l.n)
-		req := float64(t.MaxTokens + config.MinPromptTokens)
+		burst := float64(t.Burst)
 		b := &bucket{
-			t:    t,
-			req:  req,
-			cap:  min(float64(t.Burst), max(float64(t.Burst)/n, req)),
-			tpm:  float64(t.TPM),
-			n:    n,
-			last: start,
+			t:         t,
+			cap:       burst / float64(l.n),
+			burst:     burst,
+			tpm:       float64(t.TPM),
+			n:         float64(l.n),
+			last:      start,
+			remaining: burst, // as if a sync had found the bucket full
 		}
-		b.tokens = b.share(float64(t.Burst), l.n)
+		b.tokens = b.cap
 		l.buckets[id] = b
 		l.order = append(l.order, b)
 	}
@@ -154,13 +163,18 @@ func New(cfg *config.Config, client goredis.UniversalClient, opts ...Option) (*L
 	return l, nil
 }
 
-// share is what this node may spend out of a global balance of remaining tokens.
-func (b *bucket) share(remaining float64, n int) float64 {
-	s := remaining / float64(n)
-	if remaining > 0 {
-		s = max(s, min(remaining, b.req))
+// admits reports whether a request of n tokens may be taken now. Caller holds l.mu.
+func (b *bucket) admits(n float64) bool {
+	switch {
+	case b.tokens >= n:
+		return true
+	case b.fallback:
+		// One request on a full fixed share; it leaves the bucket negative until refilled.
+		return b.tokens >= b.cap && n <= b.burst
+	default:
+		// spent + n <= max(share, n): the share check failed, so this is spent <= 0.
+		return b.spent <= 0 && n <= b.remaining
 	}
-	return s
 }
 
 // refill adds the local share of refill since the last call. Caller holds l.mu.
@@ -174,9 +188,11 @@ func (b *bucket) refill(now time.Time) {
 	}
 }
 
-// Reserve takes n tokens from the local bucket if that many are available. It never calls
-// Redis, so it never fails because Redis is down; only an unknown tenant (or a negative n)
-// is an error.
+// Reserve takes n tokens from the local bucket if that many are available, or if the
+// one-request floor admits it: normally when this node has spent nothing since the last sync
+// and n fits in the global balance that sync returned, and in fallback when the fixed-share
+// bucket is full and n <= burst. It never calls Redis, so it never fails because Redis is
+// down; only an unknown tenant (or a negative n) is an error.
 func (l *Limiter) Reserve(_ context.Context, tenant string, n int64) (bool, error) {
 	if n < 0 {
 		return false, fmt.Errorf("sync: negative reserve %d", n)
@@ -188,10 +204,11 @@ func (l *Limiter) Reserve(_ context.Context, tenant string, n int64) (bool, erro
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	b.refill(l.now())
-	if b.tokens < float64(n) {
+	if !b.admits(float64(n)) {
 		return false, nil
 	}
 	b.tokens -= float64(n)
+	b.spent += n
 	b.pending += n
 	return true, nil
 }
@@ -211,13 +228,15 @@ func (l *Limiter) Reconcile(_ context.Context, tenant string, reserved, actual i
 	defer l.mu.Unlock()
 	b.refill(l.now())
 	b.tokens = min(b.cap, b.tokens+float64(reserved-actual))
+	b.spent -= reserved - actual
 	b.pending -= reserved - actual
 	return nil
 }
 
 // Sync pushes every tenant's net usage since the last sync to Redis in one round trip and
 // resets each local bucket to its share of the global balance, minus what was used while
-// the push was in flight. Tenants whose push fails switch to the fixed-share fallback;
+// the push was in flight. A tenant in fallback pushes with NoDebt, so its outage usage never
+// takes the shared bucket below 0. Tenants whose push fails switch to the fixed-share fallback;
 // tenants whose push succeeds leave it. The sync loop calls this every Δ; tests call it
 // directly. The returned error joins the failed tenants' errors.
 func (l *Limiter) Sync(ctx context.Context) error {
@@ -228,7 +247,7 @@ func (l *Limiter) Sync(ctx context.Context) error {
 	usage := make([]redislimiter.Usage, len(l.order))
 	l.mu.Lock()
 	for i, b := range l.order {
-		usage[i] = redislimiter.Usage{Tenant: b.t, Used: b.pending}
+		usage[i] = redislimiter.Usage{Tenant: b.t, Used: b.pending, NoDebt: b.fallback}
 		b.pending = 0
 	}
 	l.mu.Unlock()
@@ -249,7 +268,9 @@ func (l *Limiter) Sync(ctx context.Context) error {
 			b.tokens = min(b.tokens, b.cap)
 		} else {
 			// b.pending now holds only what was used during the push.
-			b.tokens = b.share(balance[i], l.n) - float64(b.pending)
+			b.remaining = balance[i]
+			b.spent = b.pending
+			b.tokens = balance[i]/b.n - float64(b.pending)
 			if now.After(b.last) {
 				b.last = now
 			}

@@ -145,6 +145,14 @@ func args(now time.Time, t config.Tenant, op string, amount int64) []any {
 	return []any{now.UnixMilli(), t.TPM, t.Burst, op, amount}
 }
 
+func syncArgs(now time.Time, u Usage) []any {
+	noDebt := "0"
+	if u.NoDebt {
+		noDebt = "1"
+	}
+	return append(args(now, u.Tenant, "sync", -u.Used), noDebt)
+}
+
 // wrapErr keeps context.DeadlineExceeded visible to errors.Is, so the gateway labels the
 // error as a timeout even when go-redis reports a net error instead. A net timeout counts
 // even if ctx.Err() is still nil: with ContextTimeoutEnabled the socket deadline is the
@@ -167,11 +175,15 @@ type Usage struct {
 	// Used is the net number of tokens consumed since the last push: reserves minus
 	// refunds plus extra charges. Negative for a net refund.
 	Used int64
+	// NoDebt keeps this push from taking the balance below 0: the deduction stops there (a
+	// balance already below 0 stays as it is). Strategy B sets it for usage spent on its
+	// fixed-share fallback, which already kept the tenant within quota.
+	NoDebt bool
 }
 
 // PushUsage is strategy B's sync: for each tenant it refills the shared bucket (the same one
-// strategy A uses) up to now, deducts Used (the balance may go negative; a net refund is
-// capped at burst) and returns the new balance. All tenants go in one pipelined round trip.
+// strategy A uses) up to now, deducts Used (the balance may go negative unless NoDebt is
+// set; a net refund is capped at burst) and returns the new balance. All tenants go in one pipelined round trip.
 //
 // balance[i] and errs[i] belong to usage[i]. A tenant with errs[i] != nil was not updated
 // unless the error is a timeout, in which case Redis may or may not have applied it.
@@ -195,7 +207,7 @@ func PushUsage(ctx context.Context, client goredis.UniversalClient, now time.Tim
 	}
 	pipe(func(p goredis.Pipeliner, i int) *goredis.Cmd {
 		u := usage[i]
-		return bucketScript.EvalSha(ctx, p, keys(u.Tenant.ID), args(now, u.Tenant, "sync", -u.Used)...)
+		return bucketScript.EvalSha(ctx, p, keys(u.Tenant.ID), syncArgs(now, u)...)
 	}, all)
 	var retry []int
 	for i, c := range cmds {
@@ -206,7 +218,7 @@ func PushUsage(ctx context.Context, client goredis.UniversalClient, now time.Tim
 	if len(retry) > 0 {
 		pipe(func(p goredis.Pipeliner, i int) *goredis.Cmd {
 			u := usage[i]
-			return bucketScript.Eval(ctx, p, keys(u.Tenant.ID), args(now, u.Tenant, "sync", -u.Used)...)
+			return bucketScript.Eval(ctx, p, keys(u.Tenant.ID), syncArgs(now, u)...)
 		}, retry)
 	}
 	for i, c := range cmds {
