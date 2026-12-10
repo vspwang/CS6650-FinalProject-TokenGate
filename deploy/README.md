@@ -1,7 +1,7 @@
 # deploy
 
-Docker Compose cluster: HAProxy load balancer, N gateways (`gw-1` … `gw-N`), Redis, four
-mock workers, Prometheus and Grafana. Needs only Docker.
+Docker Compose cluster: HAProxy load balancer, N gateways (`gw-1` … `gw-N`), Redis behind
+Toxiproxy, four mock workers, Prometheus and Grafana. Needs only Docker.
 
 ## Run
 
@@ -32,7 +32,9 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
 |---|---|
 | Client traffic (LB) | `localhost:8080` |
 | HAProxy stats | `localhost:8404/stats` |
-| Redis | `localhost:6379` |
+| Redis | `localhost:6379` (direct, not through Toxiproxy) |
+| Toxiproxy API | `localhost:8474` |
+| Fault log | `deploy/logs/faults.jsonl` (gitignored) |
 | Gateway request logs | `deploy/logs/gw-i.jsonl` (gitignored) |
 | Prometheus | `localhost:9090` (targets: `localhost:9090/targets`) |
 | Grafana | `localhost:3000` (no login); dashboard: `localhost:3000/d/tokengate-overview` |
@@ -70,12 +72,49 @@ strategy, and the rate window (default 30 s; Grafana's automatic one would be ~4
 - Partition experiments must not drop traffic from Prometheus (172.28.0.3), or every
   partitioned gateway looks down.
 
+## Faults
+
+`fault.sh` breaks the running cluster on purpose (#30). One command per fault; each appends a line
+to `logs/faults.jsonl` (or `$FAULT_LOG`) with the time it took effect, for plots.
+
+```bash
+./deploy/fault.sh gw-kill 3                         # docker kill gw-3; it stays down
+./deploy/fault.sh gw-start 3
+./deploy/fault.sh redis-kill                        # Redis crash: state is lost (no persistence)
+./deploy/fault.sh redis-start                       # comes back empty
+./deploy/fault.sh redis-down                        # Toxiproxy cuts gateways off Redis; Redis keeps state
+./deploy/fault.sh redis-up
+./deploy/fault.sh redis-latency 50 10               # +50 ms ±10 on every Redis reply
+./deploy/fault.sh redis-clear                       # remove latency
+./deploy/fault.sh partition gw-1,gw-2 gw-3,gw-4,gw-5
+./deploy/fault.sh heal                              # every running gateway
+./deploy/fault.sh status
+./deploy/fault.sh schedule faults.txt               # lines "<seconds> <command> [args]", from now
+```
+
+- Log line: `{"fault":"gw-kill","target":"gw-3","ts_ns":…,"ok":true,"docker_ts":"…"}`. `ts_ns` is
+  Unix nanoseconds on the host, taken when the command returns, the same unit as the gateway
+  logs' `admit_ts`. Kills and starts also carry `docker_ts`, Docker's own stop/start time (the
+  same clock the gateways use); partitions use the time `partition.sh` reports.
+- Gateways reach Redis as `toxiproxy:6379`. `redis-down` and `redis-latency` act only on that path;
+  `localhost:6379` from the host goes straight to Redis.
+- `docker kill` does not trigger Redis's `unless-stopped` restart, so `redis-kill` stays down until
+  `redis-start`.
+- Partitions call `limiter/gossip/tools/partition.sh` (iptables DROP between the two groups' IPs,
+  from a helper container; needs the `tokengate/gateway:dev` image). The LB, workers, Redis and
+  Prometheus stay reachable from both sides.
+- `schedule` fires each line at its offset from when it starts, in file order; lines with the same
+  offset run one after another. The log records when each actually happened (usually 0.1–0.4 s
+  after its offset), plus a `schedule-start` line.
+
 ## Files
 
 | File | What |
 |---|---|
 | `cluster.sh` | Entry point: generates the gateway file for N, then runs Compose |
-| `docker-compose.yml` | LB, Redis, workers, Prometheus, Grafana, network |
+| `docker-compose.yml` | LB, Redis, Toxiproxy, workers, Prometheus, Grafana, network |
+| `toxiproxy.json` | Toxiproxy's `redis` proxy (`:6379` → `redis:6379`), loaded at startup |
+| `fault.sh` | Fault injection: gateway/Redis crash, Redis cut/latency, partition, heal, schedule |
 | `gen-gateways.sh` | Gateway template; writes `gateways.nN.yml` and `prometheus/targets.nN.json` |
 | `gateways.nN.yml`, `prometheus/targets.nN.json` | Generated on every run and gitignored. Don't edit; change `gen-gateways.sh` |
 | `prometheus/prometheus.yml` | Scrape config (1 s interval, gateway targets from `prometheus/targets/`) |
@@ -97,6 +136,7 @@ partition experiments.
 | `prometheus` | 172.28.0.3:9090 |
 | `grafana` | 172.28.0.4:3000 |
 | `redis` | 172.28.0.5:6379 |
+| `toxiproxy` | 172.28.0.6:6379 (Redis proxy), :8474 (API) |
 | `gw-i` | 172.28.0.(10+i):8080, gossip 7946 TCP+UDP |
 | `worker-i` | 172.28.0.(20+i):8000 |
 
@@ -117,7 +157,7 @@ The gateway must read these (directly or as flag defaults):
 | `LIMITER`, `ON_LIMITER_ERROR`, `SYNC_INTERVAL`, `SIZING_PROMPT` | from the host |
 | `LISTEN_ADDR` | `:8080` |
 | `TENANTS_CONFIG` | `/etc/tokengate/tenants.yaml` (from `config/tenants.yaml`) |
-| `REDIS_ADDR` | `redis:6379` |
+| `REDIS_ADDR` | `toxiproxy:6379` (Redis through Toxiproxy) |
 | `WORKERS` | `http://worker-1:8000,…,http://worker-4:8000` |
 | `LOG_PATH` | `/logs/gw-i.jsonl` |
 

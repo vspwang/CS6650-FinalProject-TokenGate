@@ -28,7 +28,7 @@ x-gateway: &gateway
     ON_LIMITER_ERROR: \${ON_LIMITER_ERROR:-open}
     LISTEN_ADDR: ":8080"
     TENANTS_CONFIG: /etc/tokengate/tenants.yaml
-    REDIS_ADDR: redis:6379
+    REDIS_ADDR: toxiproxy:6379 # through Toxiproxy so faults can cut or slow it (#30)
     WORKERS: http://worker-1:8000,http://worker-2:8000,http://worker-3:8000,http://worker-4:8000
     # Strategy B: Δ (sync interval); N defaults to the number of NODES
     SYNC_INTERVAL: \${SYNC_INTERVAL:-100ms}
@@ -45,6 +45,7 @@ x-gateway: &gateway
     - ./logs:/logs
   depends_on:
     - redis
+    - toxiproxy
     - worker-1
     - worker-2
     - worker-3

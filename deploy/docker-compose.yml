@@ -44,6 +44,20 @@ services:
         ipv4_address: 172.28.0.5
     restart: unless-stopped
 
+  toxiproxy: # gateways reach Redis through this; deploy/fault.sh cuts or slows it (#30)
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./toxiproxy.json:/config/toxiproxy.json:ro
+    ports:
+      - "8474:8474" # control API
+    depends_on:
+      - redis
+    networks:
+      tokengate:
+        ipv4_address: 172.28.0.6
+    restart: unless-stopped
+
   prometheus: # scrapes gw-1..gw-N; targets/gateways.json is written by cluster.sh
     image: prom/prometheus:v3.16.0
     volumes:
