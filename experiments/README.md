@@ -12,6 +12,7 @@ Experiment runner, overshoot analysis from merged gateway logs, and plots (#28, 
 | `results/` | Per-run results (committed) and `summary.csv`, one row per run |
 | `raw/` | Per-request files (gitignored) |
 | [`baseline/`](baseline/) | No-limiter latency baseline (#28) |
+| [`normal/`](normal/) | Normal load: A, B, C near and below quota (#32) |
 | [`redis_crash/`](redis_crash/) | Redis crash: A closed / A open / B fallback (#35) |
 | [`preliminary/`](preliminary/) | Pre-build measurements: BurstGPT stats, Ollama bench, estimate error |
 
@@ -28,8 +29,7 @@ ON_LIMITER_ERROR=closed TAG=closed ./experiments/run.sh redis redis-crash 1
 ```
 
 - `strategy`: the gateway's `LIMITER`: `memory` (stub, no coordination), `none`, `redis` (A),
-  `sync` (B), `gossip` (C). As of this writing `redis` and `sync` are not wired into
-  `cmd/gateway` yet.
+  `sync` (B), `gossip` (C).
 - Run id: `<strategy>-<scenario>-n<N>-s<SPEED>[-<TAG>]-r<rep>`. A rerun replaces the run's
   folders and its row in `results/summary.csv`.
 - One run at a time (`raw/.lock`); it also refuses to start during a baseline run.
@@ -147,5 +147,5 @@ python3 -m unittest discover -s experiments -p 'test_*.py'
   apply, or latency differences are noise.
 - Fault offsets are wall seconds from the start of the replay; `deploy/fault.sh` usually fires
   them 0.1–0.4 s late, and `faults.csv` has the real times.
-- Strategy B's sync interval Δ has no environment variable yet. The Δ sweep (#37) needs one
-  passed through `deploy/gen-gateways.sh`.
+- Strategy B's sync interval Δ is `SYNC_INTERVAL` (default `100ms`, passed through
+  `deploy/gen-gateways.sh`), but `meta.json` does not record it yet. Tag a Δ sweep's runs (#37).
