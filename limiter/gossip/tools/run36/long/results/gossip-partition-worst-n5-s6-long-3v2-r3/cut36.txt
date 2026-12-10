@@ -1,0 +1,30 @@
+cut 480.0 s; side A = gw-1,gw-2,gw-3, side B = gw-4,gw-5
+holders: tenant-large k=5 gw-4,gw-5,gw-1,gw-2,gw-3; tenant-medium k=1 gw-5; tenant-small k=1 gw-2
+
+phase   side tenant              n admitted rej_quota other ref_adm false_rej fr_rate never_fits
+before  A    tenant-large       51       47         4     0      51         4    7.8%          0
+before  A    tenant-medium       8        8         0     0       8         0    0.0%          0
+before  B    tenant-large       35       34         1     0      35         1    2.9%          0
+before  B    tenant-medium       3        3         0     0       3         0    0.0%          0
+before  B    tenant-small        1        1         0     0       1         0    0.0%          0
+during  A    tenant-large      657      647        10     0     657        10    1.5%          0
+during  A    tenant-medium     114        0       114     0     114       114  100.0%          0
+during  A    tenant-small       16       13         3     0      14         2   14.3%          0
+during  B    tenant-large      437      434         3     0     437         3    0.7%          0
+during  B    tenant-medium      68       68         0     0      67         0    0.0%          0
+during  B    tenant-small       19        0        19     0      18        18  100.0%          0
+after   A    tenant-large      175      169         6     0     175         6    3.4%          0
+after   A    tenant-medium      21       19         2     0      20         1    5.0%          0
+after   A    tenant-small        5        3         2     0       3         0    0.0%          0
+after   B    tenant-large      108      102         6     0     108         6    5.6%          0
+after   B    tenant-medium      24       21         3     0      21         0    0.0%          0
+after   B    tenant-small        3        3         0     0       3         0    0.0%          0
+
+recovery after the heal (first admit after the heal; only sides holding none of the tenant's holders):
+  tenant-medium  side A: first admitted 44.95 s, first request 44.95 s
+  tenant-small   side B: first admitted 45.29 s, first request 45.29 s
+
+bound check (C's admissions replayed through one global bucket; 0 = never above it):
+  tenant-large   max deficit 0.0 tokens, admissions in deficit 0
+  tenant-medium  max deficit 0.0 tokens, admissions in deficit 0
+  tenant-small   max deficit 0.0 tokens, admissions in deficit 0
