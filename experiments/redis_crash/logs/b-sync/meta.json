@@ -1,0 +1,22 @@
+{
+  "run": "b-sync",
+  "limiter": "sync",
+  "on_limiter_error": "open",
+  "sync_interval": "100ms",
+  "gateways": 5,
+  "time_scale": 0,
+  "speed": 10,
+  "trace_start_s": 3708000,
+  "trace_duration_s": 2400,
+  "seed": 42,
+  "replay_sha256": "d7a93efd6462d86ced68bea3972cfa3c47dd80e815df5e01a043750f1c6013d8",
+  "git_commit": "6c32c54-dirty",
+  "load_start_ns": 1796863074133455000,
+  "kill_ns": 1796863194222317000,
+  "kill_done_ns": 1796863194909707000,
+  "restart_ns": 1796863254977509000,
+  "restart_done_ns": 1796863255885683000,
+  "redis_ready_ns": 1796863256065598000,
+  "load_end_ns": 1796863314915452000,
+  "host": {"os": "Darwin 22.5.0", "cpu": "Apple M1", "docker_cpus": 8, "docker_mem_bytes": 4109803520}
+}

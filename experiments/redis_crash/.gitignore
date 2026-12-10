@@ -1,0 +1,9 @@
+# Per-run working files, the BurstGPT trace and replay files (regenerate with cmd/tracegen;
+# see README). Only the compressed copies in logs/ are committed.
+raw/
+full.csv
+.lock
+*.jsonl
+*.stdout.log
+*.ts.log
+loadgen.csv

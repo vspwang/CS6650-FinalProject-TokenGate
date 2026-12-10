@@ -1,0 +1,22 @@
+{
+  "run": "a-open",
+  "limiter": "redis",
+  "on_limiter_error": "open",
+  "sync_interval": "",
+  "gateways": 5,
+  "time_scale": 0,
+  "speed": 10,
+  "trace_start_s": 3708000,
+  "trace_duration_s": 2400,
+  "seed": 42,
+  "replay_sha256": "d7a93efd6462d86ced68bea3972cfa3c47dd80e815df5e01a043750f1c6013d8",
+  "git_commit": "4dd2b89",
+  "load_start_ns": 1796843730280035000,
+  "kill_ns": 1796843850343623000,
+  "kill_done_ns": 1796843850549155000,
+  "restart_ns": 1796843910613830000,
+  "restart_done_ns": 1796843910795565000,
+  "redis_ready_ns": 1796843910846156000,
+  "load_end_ns": 1796843970400076000,
+  "host": {"os": "Darwin 25.6.0", "cpu": "Apple M4", "docker_cpus": 10, "docker_mem_bytes": 8319504384}
+}
