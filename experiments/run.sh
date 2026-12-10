@@ -158,6 +158,11 @@ lim_p50=$(prom_q "$(q 0.50)")
 lim_p99=$(prom_q "$(q 0.99)")
 
 cp deploy/logs/gw-*.jsonl "$raw/" 2>/dev/null || true
+# Container logs with Docker's timestamps: membership changes (C), fallback and sync lines (B).
+# A restarted gateway's log holds both boots.
+for i in $(seq 1 "$N"); do
+  docker logs -t "tokengate-gw-$i-1" >"$raw/gw-$i.stdout.log" 2>&1 || true
+done
 
 # 6. Metadata, then the analysis.
 json_str() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; }
