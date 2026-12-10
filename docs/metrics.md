@@ -7,7 +7,7 @@ value needs team agreement and must update both files in one PR.
 ## Rules
 
 - Every name starts with `tokengate_`; units are in the name (`_seconds`, `_tokens`, `_total` for counters).
-- No node label: Prometheus adds `instance` when it scrapes.
+- No node label in the code: Prometheus adds `instance` (`gw-3:8080`), and the scrape config adds `node` (`gw-3`).
 - `tenant` is a configured tenant ID, or `unknown` for an unrecognised `X-Tenant-ID` (the raw header is
   never used as a label).
 - The gateway records the two limiter metrics around every `Reserve` / `Reconcile`. Limiters must not
@@ -71,9 +71,11 @@ sum by (tenant) (rate(tokengate_tokens_used_total[1m])) * 60                    
 max by (tenant) (tokengate_tenant_quota_tpm)                                          # quota line to plot against it
 sum by (tenant, result) (rate(tokengate_requests_total{result!="admitted"}[1m]))     # non-admitted/s
 histogram_quantile(0.99, sum by (le, strategy) (rate(tokengate_limiter_call_duration_seconds_bucket{op="reserve"}[1m])))  # P99 added latency
-sum by (instance) (rate(tokengate_requests_total{result=~"admitted.*"}[1m]))         # throughput per node
+sum by (node) (rate(tokengate_requests_total{result=~"admitted.*"}[1m]))             # throughput per node
 time() - tokengate_sync_last_success_timestamp_seconds                                # B: sync lag
 ```
+
+All of these are panels on the Grafana dashboard ([`deploy/README.md`](../deploy/README.md#dashboard)).
 
 **Overshoot and false rejections** come from the gateway's per-request logs (#10, #31), not from these
 metrics, which are too coarse for that.

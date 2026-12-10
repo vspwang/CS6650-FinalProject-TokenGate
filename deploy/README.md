@@ -35,7 +35,7 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
 | Redis | `localhost:6379` |
 | Gateway request logs | `deploy/logs/gw-i.jsonl` (gitignored) |
 | Prometheus | `localhost:9090` (targets: `localhost:9090/targets`) |
-| Grafana | `localhost:3000` (no login) |
+| Grafana | `localhost:3000` (no login); dashboard: `localhost:3000/d/tokengate-overview` |
 
 ## Metrics
 
@@ -46,7 +46,26 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
   stays listed as a DOWN target.
 - Each gateway series has `node="gw-i"` (and `instance="gw-i:8080"`).
 - Grafana's Prometheus datasource is provisioned with uid `prometheus`; dashboards refer to it by
-  that uid. Dashboard JSON in `grafana/dashboards/` is loaded into the TokenGate folder (#29).
+  that uid. Dashboard JSON in `grafana/dashboards/` is loaded into the TokenGate folder.
+
+## Dashboard
+
+`grafana/dashboards/tokengate.json` (uid `tokengate-overview`, #29). Filters: tenant, node,
+strategy, and the rate window (default 30 s; Grafana's automatic one would be ~4 s at a 1 s scrape).
+
+| Row | Shows |
+|---|---|
+| Overview | Requests/s, admitted and rejected share, tokens/min, Reserve p99, gateways up |
+| Usage vs quota | One panel per tenant: tokens/min used and reserved against the quota line; usage as % of quota; reserved / used / refunded / charged |
+| Rejections | Non-admitted requests/s by `result`, rejected % per tenant, limiter errors by `reason`, Reserve outcomes |
+| Limiter latency | Reserve and Reconcile p50/p95/p99 by strategy, request latency (first token, total), Reserve heatmap |
+| Throughput per node | Admitted and rejected requests/s, tokens/s, in-flight requests, and scrape up/down, per gateway |
+| Strategy C: gossip, Strategy B: sync | Collapsed. Lease tokens, borrows, members; sync lag, fallback, local allowance |
+
+- The quota line is cluster-wide, so with `memory` (one bucket per gateway) usage can reach N × quota.
+  Short windows also catch each bucket's burst, so expect spikes above that right after startup.
+- Provisioning is read-only (`allowUiUpdates: false`): to change a panel, edit it in the UI, use
+  *Export → JSON*, and replace the file. Grafana reloads it within 10 s.
 - Prometheus data lives in the `prometheus-data` volume: `down` keeps it, `down -v` wipes it.
 - Partition experiments must not drop traffic from Prometheus (172.28.0.3), or every
   partitioned gateway looks down.
@@ -61,7 +80,7 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
 | `gateways.nN.yml`, `prometheus/targets.nN.json` | Generated on every run and gitignored. Don't edit; change `gen-gateways.sh` |
 | `prometheus/prometheus.yml` | Scrape config (1 s interval, gateway targets from `prometheus/targets/`) |
 | `grafana/provisioning/` | Grafana datasource and dashboard provider |
-| `grafana/dashboards/` | Dashboard JSON (#29) |
+| `grafana/dashboards/tokengate.json` | The TokenGate dashboard (see [Dashboard](#dashboard)) |
 | `haproxy.cfg` | Lists gw-1 … gw-10; gateways that aren't running stay DOWN |
 
 Gateways are separate services, not `--scale` replicas: strategy C needs a stable, known
