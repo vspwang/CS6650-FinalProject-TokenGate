@@ -69,7 +69,7 @@ Two ways to get tokens from another node:
 ## 5. What is gossiped, and what is sent directly
 - **Gossiped (memberlist / SWIM):** membership only. C uses it as a list of live peers. Each node can log joins, leaves and name conflicts, one line each (JSON lines with a JSON `slog` logger).
 - **Never gossiped:** shares, loans or token counts. Merging gossiped state would copy quota.
-- **Sent directly, point to point, over UDP** (memberlist `SendBestEffort`, on port 7946, the adapter's default `GOSSIP_PORT`; JSON; every message under 1 KB):
+- **Sent directly, point to point, over UDP** (memberlist `SendBestEffort`, on port 7946, the adapter's default `GOSSIP_PORT`; JSON; every message at most 1 KB, 1,024 bytes):
 
 | Message | From → to | Purpose |
 |---|---|---|
