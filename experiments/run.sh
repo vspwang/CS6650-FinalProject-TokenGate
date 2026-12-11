@@ -10,13 +10,14 @@
 #
 # Env overrides (win over the scenario file): N, SPEED, START, DURATION, SEED, TIME_SCALE,
 # MAX_TOKENS, ON_LIMITER_ERROR, SIZING_PROMPT (C only, default 3389: the trace P99, as docs/gossip.md
-# says the cluster experiments use), FAULTS, TRANSFORM, TAG (appended to the run id, for sweeps),
-# BUILD=1 to rebuild images, KEEP=1 to leave the cluster up, REFILL_WAIT (seconds between the
-# warm-up and the run; default: long enough for every tenant's bucket to refill).
+# says the cluster experiments use), SYNC_INTERVAL (B's Δ, a Go duration, default 100ms), FAULTS,
+# TRANSFORM, TAG (appended to the run id, for sweeps), BUILD=1 to rebuild images, KEEP=1 to leave
+# the cluster up, REFILL_WAIT (seconds between the warm-up and the run; default: long enough for
+# every tenant's bucket to refill).
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
-  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 strategy=$1
@@ -45,6 +46,10 @@ TIME_SCALE=${TIME_SCALE:-0}
 MAX_TOKENS=${MAX_TOKENS:-none}
 ON_LIMITER_ERROR=${ON_LIMITER_ERROR:-open}
 SIZING_PROMPT=${SIZING_PROMPT:-3389}
+SYNC_INTERVAL=${SYNC_INTERVAL:-100ms}
+# The gateway silently falls back to 100ms on a value Go can't parse, so check it here.
+[[ $SYNC_INTERVAL =~ ^[0-9]+(\.[0-9]+)?(ms|s)$ ]] ||
+  { echo "SYNC_INTERVAL must look like 20ms or 1s, got: $SYNC_INTERVAL" >&2; exit 2; }
 FAULTS=${FAULTS:-}
 TRANSFORM=${TRANSFORM:-}
 TAG=${TAG:-}
@@ -93,8 +98,9 @@ go build -o "$raw/loadgen" ./cmd/loadgen
 # 2. Fresh cluster with the strategy under test.
 sizing_note=""
 [ "$strategy" = gossip ] && sizing_note=" SIZING_PROMPT=$SIZING_PROMPT"
+[ "$strategy" = sync ] && sizing_note=" SYNC_INTERVAL=$SYNC_INTERVAL"
 log "starting cluster: LIMITER=$strategy N=$N TIME_SCALE=$TIME_SCALE ON_LIMITER_ERROR=$ON_LIMITER_ERROR$sizing_note"
-export LIMITER=$strategy TIME_SCALE ON_LIMITER_ERROR SIZING_PROMPT
+export LIMITER=$strategy TIME_SCALE ON_LIMITER_ERROR SIZING_PROMPT SYNC_INTERVAL
 ./deploy/cluster.sh "$N" down --remove-orphans >/dev/null 2>&1 || true
 up_args=(up -d --wait)
 [ "${BUILD:-0}" = 1 ] && up_args+=(--build)
@@ -164,6 +170,18 @@ for i in $(seq 1 "$N"); do
   docker logs -t "tokengate-gw-$i-1" >"$raw/gw-$i.stdout.log" 2>&1 || true
 done
 
+# Strategy B's sync loop over the replay (#37): one Redis round trip per node per Δ, so the
+# rate should be about N/Δ; its latency; and how often a node fell back to a fixed share (a
+# failed or timed-out sync, over the containers' whole life, warm-up included).
+sync_rounds_per_s="" sync_p50="" sync_p99="" sync_fallbacks=""
+if [ "$strategy" = sync ]; then
+  sync_rounds_per_s=$(prom_q "sum(increase(tokengate_sync_duration_seconds_count[${window}s])) / $window")
+  sq() { echo "histogram_quantile($1, sum by (le) (increase(tokengate_sync_duration_seconds_bucket[${window}s])))"; }
+  sync_p50=$(prom_q "$(sq 0.50)")
+  sync_p99=$(prom_q "$(sq 0.99)")
+  sync_fallbacks=$(cat "$raw"/gw-*.stdout.log 2>/dev/null | grep -c 'falling back to a fixed share' || true)
+fi
+
 # 6. Metadata, then the analysis.
 json_str() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; }
 cat >"$out/meta.json" <<EOF
@@ -179,6 +197,7 @@ cat >"$out/meta.json" <<EOF
   "max_tokens": "$MAX_TOKENS",
   "on_limiter_error": "$ON_LIMITER_ERROR",
   "sizing_prompt": $SIZING_PROMPT,
+  "sync_interval": "$SYNC_INTERVAL",
   "trace_start_s": $START,
   "trace_duration_s": $DURATION,
   "seed": $SEED,
@@ -191,6 +210,10 @@ cat >"$out/meta.json" <<EOF
   "refill_wait_s": $refill,
   "limiter_reserve_p50_s": "$lim_p50",
   "limiter_reserve_p99_s": "$lim_p99",
+  "sync_rounds_per_s": "$sync_rounds_per_s",
+  "sync_p50_s": "$sync_p50",
+  "sync_p99_s": "$sync_p99",
+  "sync_fallbacks": "$sync_fallbacks",
   "host": {"os": "$(uname -sr)", "cpu": "$(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m)", "docker_cpus": $(docker info --format '{{.NCPU}}'), "docker_mem_bytes": $(docker info --format '{{.MemTotal}}')}
 }
 EOF
