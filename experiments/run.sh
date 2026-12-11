@@ -124,7 +124,10 @@ t = analyze.load_tenants("config/tenants.yaml")
 print(math.ceil(max(b / tpm for tpm, b in t.values()) * 60) + 5)')}
 log "waiting ${refill}s for buckets to refill"
 sleep "$refill"
+# Truncate (not delete: the running gateways keep their files open) gw-1..N, and remove the
+# logs of gateways above N, left by an earlier run with a bigger cluster (#37).
 for i in $(seq 1 "$N"); do : >"deploy/logs/gw-$i.jsonl"; done
+for ((i = N + 1; i <= 10; i++)); do rm -f "deploy/logs/gw-$i.jsonl"; done
 
 # 4. The run, with the fault schedule (if any) started at the same moment.
 export FAULT_LOG="$root/$raw/faults.jsonl"
@@ -163,7 +166,7 @@ q() { echo "histogram_quantile($1, sum by (le) (increase(tokengate_limiter_call_
 lim_p50=$(prom_q "$(q 0.50)")
 lim_p99=$(prom_q "$(q 0.99)")
 
-cp deploy/logs/gw-*.jsonl "$raw/" 2>/dev/null || true
+for i in $(seq 1 "$N"); do cp "deploy/logs/gw-$i.jsonl" "$raw/" 2>/dev/null || true; done
 # Container logs with Docker's timestamps: membership changes (C), fallback and sync lines (B).
 # A restarted gateway's log holds both boots.
 for i in $(seq 1 "$N"); do

@@ -75,7 +75,10 @@ done
 "$raw/loadgen" -replay "$replay" -target http://localhost:8080 -speed 1000 -limit 200 \
   -out "$raw/warmup.csv" >/dev/null 2>&1
 sleep 2
+# Truncate (not delete: the running gateways keep their files open) gw-1..N, and remove the
+# logs of gateways above N, left by an earlier run with a bigger cluster (#37).
 for i in $(seq 1 "$N"); do : >"deploy/logs/gw-$i.jsonl"; done
+for ((i = N + 1; i <= 10; i++)); do rm -f "deploy/logs/gw-$i.jsonl"; done
 
 # 4. The run.
 t0=$(date +%s)
@@ -93,7 +96,7 @@ prom_q() {
 lim_p50=$(prom_q "histogram_quantile(0.50, sum by (le) (increase(tokengate_limiter_call_duration_seconds_bucket{strategy=\"none\",op=\"reserve\"}[${window}s])))")
 lim_p99=$(prom_q "histogram_quantile(0.99, sum by (le) (increase(tokengate_limiter_call_duration_seconds_bucket{strategy=\"none\",op=\"reserve\"}[${window}s])))")
 
-cp deploy/logs/gw-*.jsonl "$raw/"
+for i in $(seq 1 "$N"); do cp "deploy/logs/gw-$i.jsonl" "$raw/"; done
 
 # 6. Metadata, then the summary row.
 cat >"$out/meta.json" <<EOF
