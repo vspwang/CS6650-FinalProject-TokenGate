@@ -15,6 +15,7 @@ Experiment runner, overshoot analysis from merged gateway logs, and plots (#28, 
 | [`normal/`](normal/) | Normal load: A, B, C near and below quota (#32) |
 | [`spike/`](spike/) | Single-tenant spike: A, B, C, against #32 as the control group; per-phase analysis (#33) |
 | [`redis_crash/`](redis_crash/) | Redis crash: A closed / A open / B fallback (#35) |
+| [`gw_crash/`](gw_crash/) | Gateway crash: A, B, C with gw-3 killed and restarted (#34) |
 | [`preliminary/`](preliminary/) | Pre-build measurements: BurstGPT stats, Ollama bench, estimate error |
 
 ## Run

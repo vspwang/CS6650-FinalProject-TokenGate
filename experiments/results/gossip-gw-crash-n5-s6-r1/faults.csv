@@ -1,0 +1,3 @@
+fault,target,ok,t_s,first_unhealthy_s,recovered_s,recovery_s,unhealthy_bins
+gw-kill,gw-3,true,170.215,182,170,0.0,0
+gw-start,gw-3,true,350.234,369,350,0.0,0

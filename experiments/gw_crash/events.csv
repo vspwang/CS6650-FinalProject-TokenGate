@@ -1,0 +1,54 @@
+run_id,t_s,node,event,detail
+redis-gw-crash-n5-s6-r1,350.344,gw-3,log,2026/12/10 16:06:04 INFO gateway listening addr=:8080 node=gw-3 limiter=redis on
+redis-gw-crash-n5-s6-r2,350.338,gw-3,log,2026/12/10 17:02:28 INFO gateway listening addr=:8080 node=gw-3 limiter=redis on
+redis-gw-crash-n5-s6-r3,350.492,gw-3,log,2026/12/10 17:25:01 INFO gateway listening addr=:8080 node=gw-3 limiter=redis on
+sync-gw-crash-n5-s6-r1,350.323,gw-3,log,2026/12/10 16:17:21 INFO gateway listening addr=:8080 node=gw-3 limiter=sync on_
+sync-gw-crash-n5-s6-r2,350.305,gw-3,log,2026/12/10 16:39:54 INFO gateway listening addr=:8080 node=gw-3 limiter=sync on_
+sync-gw-crash-n5-s6-r3,350.418,gw-3,log,2026/12/10 17:36:19 INFO gateway listening addr=:8080 node=gw-3 limiter=sync on_
+gossip-gw-crash-n5-s6-r1,176.269,gw-1,member-leave,gw-3
+gossip-gw-crash-n5-s6-r1,176.269,gw-2,member-leave,gw-3
+gossip-gw-crash-n5-s6-r1,176.27,gw-4,member-leave,gw-3
+gossip-gw-crash-n5-s6-r1,176.359,gw-5,member-leave,gw-3
+gossip-gw-crash-n5-s6-r1,350.337,gw-3,log,2026/12/10 16:28:37 INFO gateway listening addr=:8080 node=gw-3 limiter=gossip o
+gossip-gw-crash-n5-s6-r1,350.338,gw-1,member-join,gw-3
+gossip-gw-crash-n5-s6-r1,350.339,gw-2,member-join,gw-3
+gossip-gw-crash-n5-s6-r1,350.358,gw-4,member-join,gw-3
+gossip-gw-crash-n5-s6-r1,350.364,gw-5,member-join,gw-3
+gossip-gw-crash-n5-s6-r2,175.545,gw-4,member-leave,gw-3
+gossip-gw-crash-n5-s6-r2,175.546,gw-1,member-leave,gw-3
+gossip-gw-crash-n5-s6-r2,175.546,gw-2,member-leave,gw-3
+gossip-gw-crash-n5-s6-r2,175.546,gw-5,member-leave,gw-3
+gossip-gw-crash-n5-s6-r2,350.325,gw-3,log,2026/12/10 16:51:11 INFO gateway listening addr=:8080 node=gw-3 limiter=gossip o
+gossip-gw-crash-n5-s6-r2,350.326,gw-1,member-join,gw-3
+gossip-gw-crash-n5-s6-r2,350.327,gw-2,member-join,gw-3
+gossip-gw-crash-n5-s6-r2,350.327,gw-4,member-join,gw-3
+gossip-gw-crash-n5-s6-r2,350.327,gw-5,member-join,gw-3
+gossip-gw-crash-n5-s6-r3,175.457,gw-1,member-leave,gw-3
+gossip-gw-crash-n5-s6-r3,175.457,gw-2,member-leave,gw-3
+gossip-gw-crash-n5-s6-r3,175.482,gw-4,member-leave,gw-3
+gossip-gw-crash-n5-s6-r3,175.577,gw-5,member-leave,gw-3
+gossip-gw-crash-n5-s6-r3,350.402,gw-3,log,2026/12/10 17:13:44 INFO gateway listening addr=:8080 node=gw-3 limiter=gossip o
+gossip-gw-crash-n5-s6-r3,350.403,gw-1,member-join,gw-3
+gossip-gw-crash-n5-s6-r3,350.404,gw-2,member-join,gw-3
+gossip-gw-crash-n5-s6-r3,350.453,gw-4,member-join,gw-3
+gossip-gw-crash-n5-s6-r3,350.453,gw-5,member-join,gw-3
+redis-gw-crash-n5-s6-slow-r1,350.394,gw-3,log,2026/12/11 03:17:35 INFO gateway listening addr=:8080 node=gw-3 limiter=redis on
+sync-gw-crash-n5-s6-slow-r1,350.333,gw-3,log,2026/12/11 03:29:15 INFO gateway listening addr=:8080 node=gw-3 limiter=sync on_
+gossip-gw-crash-n5-s6-slow-r1,176.539,gw-1,member-leave,gw-3
+gossip-gw-crash-n5-s6-slow-r1,176.539,gw-4,member-leave,gw-3
+gossip-gw-crash-n5-s6-slow-r1,176.642,gw-2,member-leave,gw-3
+gossip-gw-crash-n5-s6-slow-r1,176.642,gw-5,member-leave,gw-3
+gossip-gw-crash-n5-s6-slow-r1,350.425,gw-3,log,2026/12/11 03:40:42 INFO gateway listening addr=:8080 node=gw-3 limiter=gossip o
+gossip-gw-crash-n5-s6-slow-r1,350.426,gw-1,member-join,gw-3
+gossip-gw-crash-n5-s6-slow-r1,350.428,gw-2,member-join,gw-3
+gossip-gw-crash-n5-s6-slow-r1,350.443,gw-4,member-join,gw-3
+gossip-gw-crash-n5-s6-slow-r1,350.443,gw-5,member-join,gw-3
+gossip-gw-crash-holder-n5-s6-r1,176.695,gw-1,member-leave,gw-2
+gossip-gw-crash-holder-n5-s6-r1,176.695,gw-4,member-leave,gw-2
+gossip-gw-crash-holder-n5-s6-r1,176.696,gw-3,member-leave,gw-2
+gossip-gw-crash-holder-n5-s6-r1,176.893,gw-5,member-leave,gw-2
+gossip-gw-crash-holder-n5-s6-r1,350.357,gw-2,log,2026/12/11 03:52:10 INFO gateway listening addr=:8080 node=gw-2 limiter=gossip o
+gossip-gw-crash-holder-n5-s6-r1,350.358,gw-1,member-join,gw-2
+gossip-gw-crash-holder-n5-s6-r1,350.493,gw-3,member-join,gw-2
+gossip-gw-crash-holder-n5-s6-r1,350.493,gw-4,member-join,gw-2
+gossip-gw-crash-holder-n5-s6-r1,350.493,gw-5,member-join,gw-2
