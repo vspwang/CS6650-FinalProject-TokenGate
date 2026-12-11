@@ -5,8 +5,18 @@ Two sweeps on top of #32's normal-load setup:
 - **Δ**: how strategy B's overshoot (and false rejections) change with its sync interval.
 - **N**: how latency (and accuracy) change with the number of gateways, for A, B and C.
 
-**Status: runs pending.** Results, `plot.py`, `summary.md` and the figures
-(`overshoot_vs_delta.png`, `latency_vs_n.png`, `accuracy_vs_n.png`) come after both parts have run.
+**Status:** `delta` ran 2026-12-11, 01:14–07:25 (33 runs, none failed, 0 client errors); `size`
+is pending. Results, `plot.py`, `summary.md` and the figures (`overshoot_vs_delta.png`,
+`latency_vs_n.png`, `accuracy_vs_n.png`) come after both parts have run.
+
+- The `delta` runs were re-analyzed from their raw logs on 2026-12-11. The runner used to copy every
+  `deploy/logs/gw-*.jsonl`, so each run also picked up 28 requests that an N = 10 smoke test had
+  left in gw-6..gw-10's logs, hours before the run. That stretched each run's span (so
+  `overshoot_pct`) and added those requests to the latency percentiles. Overshoot tokens and false
+  rejections came out the same. `run.sh` now removes logs of gateways above N and copies only
+  gw-1..N; `meta.json`'s `git_commit` still names the commit the runs used.
+- One run, `sync-overload-n5-s6-d20ms-r1`, has `sync_fallbacks` = 4: four nodes timed out one
+  sync at the same moment (465 s into the replay) and left the fallback on the next one, 6 ms later.
 
 ## Runs
 
