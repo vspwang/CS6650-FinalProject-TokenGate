@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ $# -ne 3 ]; then
-  echo "usage: limiter/gossip/tools/team36.sh normal|worst 2v3|3v2 <rep>   (from the root of a team clone with experiments/run.sh)" >&2
+if [ $# -lt 3 ] || [ $# -gt 4 ]; then
+  echo "usage: limiter/gossip/tools/team36.sh normal|worst 2v3|3v2 <rep> [long]   (from the root of a team clone with experiments/run.sh)" >&2
   exit 2
 fi
 workload=$1
 cut=$2
 rep=$3
+length=${4:-}
 tools=limiter/gossip/tools
 case $workload in
   normal) scenario=partition ;;
@@ -19,12 +20,17 @@ case $cut in
   3v2) faults=$tools/partition-3v2.faults ;;
   *) echo "cut must be 2v3 or 3v2, got: $cut" >&2; exit 2 ;;
 esac
+case $length in
+  "") tag=$cut ;;
+  long) faults=$tools/partition-long-$cut.faults; tag=long-$cut; export DURATION=${DURATION:-7200} ;;
+  *) echo "the fourth argument must be long or nothing, got: $length" >&2; exit 2 ;;
+esac
 for f in experiments/run.sh "experiments/scenarios/$scenario.env" "$faults" "$tools/cut36.py" "$tools/tenants_worstcase.yaml" "$tools/holders/main.go"; do
   [ -e "$f" ] || { echo "missing $f: run from the root of a team clone that has experiments/run.sh (#72) and C's tools" >&2; exit 1; }
 done
 git diff --quiet -- config/tenants.yaml || { echo "config/tenants.yaml has local changes; restore it first" >&2; exit 1; }
 
-export FAULTS=$faults TAG=$cut SIZING_PROMPT=${SIZING_PROMPT:-3389}
+export FAULTS=$faults TAG=$tag SIZING_PROMPT=${SIZING_PROMPT:-3389}
 source "experiments/scenarios/$scenario.env"
 N=${N:-5}
 SPEED=${SPEED:-6}

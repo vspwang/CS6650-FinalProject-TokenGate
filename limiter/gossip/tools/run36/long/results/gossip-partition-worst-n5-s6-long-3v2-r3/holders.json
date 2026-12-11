@@ -1,0 +1,30 @@
+{
+ "tenant-large": {
+  "k": 5,
+  "holders": [
+   "gw-4",
+   "gw-5",
+   "gw-1",
+   "gw-2",
+   "gw-3"
+  ],
+  "burst": 60000,
+  "tpm": 60000
+ },
+ "tenant-medium": {
+  "k": 1,
+  "holders": [
+   "gw-5"
+  ],
+  "burst": 10000,
+  "tpm": 10000
+ },
+ "tenant-small": {
+  "k": 1,
+  "holders": [
+   "gw-2"
+  ],
+  "burst": 2000,
+  "tpm": 2000
+ }
+}
