@@ -96,6 +96,9 @@ import sys, math; sys.path.insert(0, "experiments"); import analyze
 t = analyze.load_tenants("config/tenants.yaml")
 print(math.ceil(max(b / tpm for tpm, b in t.values()) * 60) + 5)')
 commit="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . ':!experiments/results' || echo -dirty)"
+# The budget alert in force, for each run's meta.json (#44); null if there is none.
+budget=$("$AWS_DIR/budget.sh" json 2>/dev/null | jq -c . 2>/dev/null) || budget=null
+[ -n "$budget" ] || budget=null
 cat >"$stage/client/cluster.env" <<EOF
 # Written by deploy/aws/setup.sh; read by experiments/aws/run.sh. Rerun setup.sh to refresh.
 REGION=$REGION
@@ -113,6 +116,7 @@ REFILL_WAIT_DEFAULT=$refill
 HOURLY_USD=$HOURLY_USD
 CLUSTER_START=$CLUSTER_START
 COST_CAP_USD_DEFAULT=${COST_CAP_USD:-9}
+BUDGET_JSON='$budget'
 EOF
 
 # Send images and pull public ones, all hosts at once.

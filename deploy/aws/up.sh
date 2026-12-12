@@ -3,6 +3,7 @@
 # then runs setup.sh. Also the way back in after your IP changed: SSH is open to one /32 only.
 #
 # Usage: ./deploy/aws/up.sh [terraform apply args, e.g. -auto-approve]
+# Needs the budget alert first (budget.sh create); ALLOW_NO_BUDGET=1 skips that check.
 # Env: AWS_REGION (default us-west-2), SSH_KEY (default ~/.ssh/tokengate-p44, created if missing),
 #      TTL_MINUTES (default 230: each host terminates that long after boot)
 set -euo pipefail
@@ -12,6 +13,13 @@ source "$(dirname "$0")/lib.sh"
 check_aws
 command -v terraform >/dev/null || die "needs terraform"
 command -v jq >/dev/null || die "needs jq"
+
+# #44: "Budget alert on before launch".
+if ! "$AWS_DIR/budget.sh" status; then
+  [ "${ALLOW_NO_BUDGET:-0}" = 1 ] ||
+    die "no budget alert: run BUDGET_EMAIL=you@example.edu ./deploy/aws/budget.sh create first (or ALLOW_NO_BUDGET=1)"
+  say "launching without a budget alert (ALLOW_NO_BUDGET=1)"
+fi
 
 if [ ! -f "$SSH_KEY" ]; then
   say "creating SSH key $SSH_KEY"

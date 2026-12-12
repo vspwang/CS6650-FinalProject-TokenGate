@@ -218,7 +218,8 @@ cat >"$out/meta.json" <<EOF
     "region": "$REGION",
     "instance_type": "$INSTANCE_TYPE",
     "azs": {$azs},
-    "clock_offsets_ms": {$clocks}
+    "clock_offsets_ms": {$clocks},
+    "budget": ${BUDGET_JSON:-null}
   }
 }
 EOF

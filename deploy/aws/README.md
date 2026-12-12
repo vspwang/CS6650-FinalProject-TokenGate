@@ -35,14 +35,14 @@ About **$0.55/h** for the 7 hosts (on-demand price, public IPv4 and 12 GB gp3 ea
 
 | Guard | What |
 |---|---|
-| AWS Budget (optional) | A cost budget with **credits excluded** (Learner Lab credits otherwise cancel every cost to $0), e.g. $11.50/month with emails at 50 / 80 / 100 %. Billing data lags by hours: a backstop only. #44 created one (`tokengate-p44-ec2`) and deleted it again before launch, so the runs relied on the guards below |
+| **Budget alert** (`budget.sh`) | Required: `up.sh` refuses to launch without it. A monthly cost budget, `tokengate-p44-ec2`, set to this month's spend so far + $10, with **credits excluded** (Learner Lab pays with credits, so a budget that counts them reads ~$0 and never fires). Emails at 50 / 80 / 100 % actual and 100 % forecast. Billing data lags by hours, so it is the backstop for the guards below, which act at once. Each run's `meta.json` records it (`aws.budget`) |
 | TTL on every host | Powers off, and so **terminates**, 230 min after each boot (`TTL_MINUTES`). `./deploy/aws/ttl.sh` shows the times; `./deploy/aws/ttl.sh 60` resets them all to 60 min from now |
 | `run.sh` cost cap | Refuses a run that would take the cluster's estimated spend past `COST_CAP_USD` (default $9) |
 | `down.sh` | `terraform destroy`, then fails if any instance or volume tagged `Project=tokengate-p44` is left |
 | Learner Lab session end | Stops (doesn't delete) the hosts. Restarting the lab starts them again with new public IPs; the scripts look IPs up each time |
 
 `./deploy/aws/cost.sh` estimates this cluster's spend so far. For the real total use the lab's
-"Used $X of $50" (and a budget, if you made one).
+"Used $X of $50" and `./deploy/aws/budget.sh status`.
 
 ## Run
 
@@ -50,23 +50,27 @@ Needs the AWS CLI, Terraform, jq, Docker, Go and Python 3 on the laptop.
 
 1. Start the Learner Lab session and paste *AWS Details → AWS CLI* into `~/.aws/credentials`
    (it expires with the session).
-2. Create the cluster and set it up (~6 min). Terraform shows its plan and asks first.
+2. Turn the budget alert on (once a month is enough; it stays until deleted):
+   ```bash
+   BUDGET_EMAIL=you@example.edu ./deploy/aws/budget.sh create
+   ```
+3. Create the cluster and set it up (~6 min). Terraform shows its plan and asks first.
    ```bash
    ./deploy/aws/up.sh
    ```
-3. Run the experiments on the client, in tmux so they survive the laptop sleeping (~2 h 10 min):
+4. Run the experiments on the client, in tmux so they survive the laptop sleeping (~2 h 10 min):
    ```bash
    ./deploy/aws/ssh.sh client
    tmux new -s runs
    ./tokengate/experiments/aws/run_all.sh
    ```
    Detach with `Ctrl-b d`; `tmux attach -t runs` after logging in again.
-4. Back on the laptop, copy the results and analyze them. Safe to run at any time, also while
+5. Back on the laptop, copy the results and analyze them. Safe to run at any time, also while
    runs go on:
    ```bash
    ./experiments/aws/pull.sh
    ```
-5. Destroy everything:
+6. Destroy everything:
    ```bash
    ./deploy/aws/down.sh
    ```
@@ -105,6 +109,7 @@ EC2 `none` run, not the local #28 baseline.
 | `user-data.sh` | Installs Docker, tmux, rsync; the TTL service | every host, at boot |
 | `lib.sh` | Shared: SSH options, hosts from `describe-instances`, $/h estimate | laptop |
 | `up.sh`, `setup.sh`, `down.sh` | Create, prepare, destroy | laptop |
+| `budget.sh` | Create, check (`status`) or delete the budget alert | laptop |
 | `ssh.sh`, `ttl.sh`, `cost.sh` | SSH by role, power-off timer, spend estimate | laptop |
 | `remote/infra.sh` | Start Redis, Toxiproxy, Prometheus; `reset-redis` between runs | infra |
 | `remote/gateway.sh` | Start or stop the gateway and its worker; clear its log | gw-i |
