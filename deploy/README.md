@@ -121,6 +121,7 @@ to `logs/faults.jsonl` (or `$FAULT_LOG`) with the time it took effect, for plots
 | `grafana/provisioning/` | Grafana datasource and dashboard provider |
 | `grafana/dashboards/tokengate.json` | The TokenGate dashboard (see [Dashboard](#dashboard)) |
 | `haproxy.cfg` | Lists gw-1 … gw-10; gateways that aren't running stay DOWN |
+| [`aws/`](aws/README.md) | The same cluster on EC2 across availability zones (#44): Terraform and setup scripts |
 
 Gateways are separate services, not `--scale` replicas: strategy C needs a stable, known
 node ID per gateway.
