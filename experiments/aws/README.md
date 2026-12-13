@@ -7,7 +7,7 @@ repetitions of A, B and C plus one no-limiter run. The cluster and how to run it
 [`deploy/aws/`](../../deploy/aws/README.md).
 
 Full tables: [`summary.md`](summary.md) (accuracy, latency, where the false rejections fall,
-B's sync loop, every run). Per-run results are in [`../results/`](../results/)
+B's sync loop, every run, and the token-budget alert check). Per-run results are in [`../results/`](../results/)
 (`<strategy>-normal-n5-s6-aws-r<rep>`), with one row each in
 [`../results/summary.csv`](../results/summary.csv).
 
@@ -20,9 +20,11 @@ B's sync loop, every run). Per-run results are in [`../results/`](../results/)
 | Redis, LB, loadgen | Same bridge network | Redis + Toxiproxy + Prometheus on one host in a; HAProxy + loadgen on another in a |
 | Mock workers | 4, shared by all gateways | 1 per gateway host, so the only cross-AZ hop a request adds is the limiter's |
 | Clocks | One host | chrony against Amazon Time Sync: every host within 0.009 ms in every run |
+| Token-budget alerts | [`token-budget.yml`](../../deploy/prometheus/rules/token-budget.yml) in the Compose Prometheus | The same rules in Prometheus on the infra host, checked by `run.sh` before every run |
 
 From AZ a, gw-2, gw-3 and gw-5 reach Redis (A, B) across AZs, and gossip (C) crosses AZs
-between most pairs. The 10 runs took 1 h 52 min; the cluster cost about $1.10.
+between most pairs. The 10 runs took 1 h 52 min; with the token-budget alert check below, the
+two clusters cost about $1.65 in all.
 
 ## Results
 
@@ -76,6 +78,25 @@ between most pairs. The 10 runs took 1 h 52 min; the cluster cost about $1.10.
   `clock_offset_ms` in `summary.csv` for EC2 runs is the client → LB → gateway hop (the column is
   gateway admit time minus loadgen send time), not clock error.
 
+## Token-budget alerts
+
+#44 asks for the budget alert to be on before launch. Prometheus evaluates two alerts per tenant
+every 5 s, cluster-wide ([`deploy/prometheus/rules/token-budget.yml`](../../deploy/prometheus/rules/token-budget.yml),
+with `promtool` tests):
+
+| Alert | Fires when |
+|---|---|
+| `TenantNearTokenBudget` (warning) | The tenant used ≥ 90 % of its `tpm` in the last 60 s, for 10 s |
+| `TenantOverTokenBudget` (critical) | It used more than `burst + tpm` (2 × `tpm`), which no correct limiter admits: overshoot |
+
+`experiments/aws/run.sh` refuses to start a run unless both are loaded and healthy, and records in
+`meta.json` how long each fired. We checked them in one more EC2 run of the same setup: no
+limiter, then A, B and C once each ([`summary.md`](summary.md#token-budget-alert-check); its
+numbers are not in the results above). The alerts were on before every run;
+`TenantNearTokenBudget` fired in all four, mostly for tenant-large (about 4 of the 10 minutes),
+as expected at ~0.94× quota; `TenantOverTokenBudget` fired only in the no-limiter run, for all
+three tenants, and never for A, B or C.
+
 ## Caveats
 
 - One no-limiter run on EC2 (three locally); its P50 is steady, its P99 is a few requests.
@@ -83,9 +104,10 @@ between most pairs. The 10 runs took 1 h 52 min; the cluster cost about $1.10.
   the lowest bucket (≤ 0.1 ms) in both environments, so they can't be told apart.
 - Only the steady near-quota window, no faults: `run.sh` here doesn't support `FAULTS` yet.
   Partitions across real AZs (#36) would be the natural next run.
-- The EC2 runs recorded commit `5ec30d5-dirty`: `main` at the time plus the then-uncommitted
-  `deploy/aws/` and `experiments/aws/`. The gateway, limiters and `analyze.py` are the same code
-  as the local runs'.
+- The EC2 results runs recorded commit `5ec30d5-dirty`: `main` at the time plus the
+  then-uncommitted `deploy/aws/` and `experiments/aws/`; the alert check recorded `b67def4`. The
+  gateway, limiters, Dockerfiles and `analyze.py` are the same code in both and as in the local
+  runs.
 
 ## Reproduce
 
