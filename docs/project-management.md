@@ -27,7 +27,7 @@ All 44 issues were written up front, each with an owner, a milestone and a "done
 | Aarushi | The test bed: the Compose cluster, monitoring, the BurstGPT load generator, fault injection, the experiment runner and analysis, and most of the experiment runs |
 | Hanyu | Strategy C, gossip leasing, from design to simulator to running behind the gateway, and the partition experiment |
 | Vesper | The request path: the gateway, the mock worker and the prompt estimate. Also the repo setup, the `Limiter` interface and API contract, and the real-model demo |
-| Yanni | The Redis-based strategies, A (centralized) and B (local + sync), the tenant config they read, and the Redis-crash experiment |
+| Yanni | The Redis-based strategies, A (centralized) and B (local + sync); the tenant config (a shared contract); the conformance test suite every strategy runs; and the Redis-crash experiment |
 
 Every change went through a pull request with CI (`go vet`, `go test -race`). Changes to a shared
 contract waited for a team review.
