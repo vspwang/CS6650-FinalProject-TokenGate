@@ -1,0 +1,13 @@
+loadgen: replaying 1396 entries from experiments/raw/replay-1944000-3600-seed42.csv to http://localhost:8080 at 6x (trace end at 9m58s wall time)
+loadgen: wrote 1396 rows to experiments/raw/gossip-gw-crash-n5-s6-r2/loadgen.csv
+         tenant    ok  rejected_429  http_error  stream_incomplete  transport_error  timeout  canceled  client_dropped  total
+   tenant-large  1141            31           0                  0                0        0         0               0   1172
+  tenant-medium   175            13           0                  0                0        0         0               0    188
+   tenant-small    34             2           0                  0                0        0         0               0     36
+            all  1350            46           0                  0                0        0         0               0   1396
+
+wall time 9m48.339s
+ms; ttft and total over ok requests, send lag over every request sent:
+ttft       n=1350  p50=3.049  p95=22.394  p99=32.414  max=44.713
+total      n=1350  p50=3.204  p95=36.835  p99=48.894  max=59.433
+send lag   n=1396  p50=2.198  p95=2.321  p99=3.229  max=6.257

@@ -50,6 +50,15 @@ LIMITER=none   ./deploy/cluster.sh 5 up -d    # no limiter: latency baseline (#2
 - Grafana's Prometheus datasource is provisioned with uid `prometheus`; dashboards refer to it by
   that uid. Dashboard JSON in `grafana/dashboards/` is loaded into the TokenGate folder.
 
+## Token-budget alerts
+
+Prometheus evaluates [`prometheus/rules/token-budget.yml`](prometheus/rules/token-budget.yml) (#44)
+every 5 s: `TenantNearTokenBudget` when a tenant used ≥ 90 % of its `tpm` in the last 60 s (for
+10 s), `TenantOverTokenBudget` when it used more than `burst + tpm` (2 × `tpm` with the default
+burst), which only overshoot can cause. Firing alerts are on `localhost:9090/alerts` and in the
+`ALERTS` series. There is no Alertmanager, so nothing is sent anywhere. Tests:
+`docker run --rm -v "$PWD/deploy/prometheus/rules:/r:ro" --entrypoint promtool prom/prometheus:v3.16.0 test rules /r/token-budget.test.yml`.
+
 ## Dashboard
 
 `grafana/dashboards/tokengate.json` (uid `tokengate-overview`, #29). Filters: tenant, node,
@@ -117,10 +126,12 @@ to `logs/faults.jsonl` (or `$FAULT_LOG`) with the time it took effect, for plots
 | `fault.sh` | Fault injection: gateway/Redis crash, Redis cut/latency, partition, heal, schedule |
 | `gen-gateways.sh` | Gateway template; writes `gateways.nN.yml` and `prometheus/targets.nN.json` |
 | `gateways.nN.yml`, `prometheus/targets.nN.json` | Generated on every run and gitignored. Don't edit; change `gen-gateways.sh` |
-| `prometheus/prometheus.yml` | Scrape config (1 s interval, gateway targets from `prometheus/targets/`) |
+| `prometheus/prometheus.yml` | Scrape config (1 s interval, gateway targets from `prometheus/targets/`); loads the alert rules |
+| `prometheus/rules/token-budget.yml` | Token-budget alerts, and their `promtool` tests in `token-budget.test.yml` |
 | `grafana/provisioning/` | Grafana datasource and dashboard provider |
 | `grafana/dashboards/tokengate.json` | The TokenGate dashboard (see [Dashboard](#dashboard)) |
 | `haproxy.cfg` | Lists gw-1 … gw-10; gateways that aren't running stay DOWN |
+| [`aws/`](aws/README.md) | The same cluster on EC2 across availability zones (#44): Terraform and setup scripts |
 
 Gateways are separate services, not `--scale` replicas: strategy C needs a stable, known
 node ID per gateway.

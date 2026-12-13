@@ -12,7 +12,12 @@ Experiment runner, overshoot analysis from merged gateway logs, and plots (#28, 
 | `results/` | Per-run results (committed) and `summary.csv`, one row per run |
 | `raw/` | Per-request files (gitignored) |
 | [`baseline/`](baseline/) | No-limiter latency baseline (#28) |
+| [`normal/`](normal/) | Normal load: A, B, C near and below quota (#32) |
+| [`spike/`](spike/) | Single-tenant spike: A, B, C, against #32 as the control group; per-phase analysis (#33) |
 | [`redis_crash/`](redis_crash/) | Redis crash: A closed / A open / B fallback (#35) |
+| [`gw_crash/`](gw_crash/) | Gateway crash: A, B, C with gw-3 killed and restarted (#34) |
+| [`sweeps/`](sweeps/) | Sweeps: B's sync interval Δ, and cluster size N for A, B, C (#37) |
+| [`aws/`](aws/) | #32's near-quota runs again on EC2, gateways across three availability zones, compared with the local cluster (#44). Cluster: [`deploy/aws/`](../deploy/aws/README.md) |
 | [`preliminary/`](preliminary/) | Pre-build measurements: BurstGPT stats, Ollama bench, estimate error |
 
 ## Run
@@ -28,14 +33,15 @@ ON_LIMITER_ERROR=closed TAG=closed ./experiments/run.sh redis redis-crash 1
 ```
 
 - `strategy`: the gateway's `LIMITER`: `memory` (stub, no coordination), `none`, `redis` (A),
-  `sync` (B), `gossip` (C). As of this writing `redis` and `sync` are not wired into
-  `cmd/gateway` yet.
+  `sync` (B), `gossip` (C).
 - Run id: `<strategy>-<scenario>-n<N>-s<SPEED>[-<TAG>]-r<rep>`. A rerun replaces the run's
   folders and its row in `results/summary.csv`.
 - One run at a time (`raw/.lock`); it also refuses to start during a baseline run.
 - Env overrides: `N`, `SPEED`, `START`, `DURATION`, `SEED`, `TIME_SCALE`, `MAX_TOKENS`,
   `ON_LIMITER_ERROR`, `SIZING_PROMPT` (C only; default **3389**, the trace P99, the setting
-  [`docs/gossip.md`](../docs/gossip.md) gives for the cluster experiments), `FAULTS`, `TRANSFORM`, `TAG`, `BUILD=1`, `KEEP=1`, `REFILL_WAIT`.
+  [`docs/gossip.md`](../docs/gossip.md) gives for the cluster experiments), `SYNC_INTERVAL` (B's Δ,
+  default `100ms`; `20ms`/`1s` forms only, since the gateway silently uses 100ms for anything Go
+  can't parse), `FAULTS`, `TRANSFORM`, `TAG`, `BUILD=1`, `KEEP=1`, `REFILL_WAIT`.
 - Quick smoke test: `DURATION=600 TAG=smoke ./experiments/run.sh memory normal 1` (~4 min), then
   delete `results/*-smoke-*` and its rows in `results/summary.csv`.
 - Re-analyze a run without rerunning it:
@@ -57,7 +63,7 @@ gateway's own) and `-max-tokens none` (the gateway reserves the tenant default, 
 |---|---|---|---|
 | `normal` | hour 540 at speed 6: ~0.94× every tenant's quota on average, bursts above. `SPEED=3`: ~0.47× | — | #32 |
 | `overload` | hour 450 (the #28 window) at speed 6: ~11× quota | — | sanity, #37 |
-| `spike` | `normal` + tenant-medium at 10× its quota for 100 s (wall 200-300 s) | — | #33 |
+| `spike` | `normal` + tenant-medium at 10× its quota for 100 s (wall 200-300 s from the replay start; 190-290 s in `timeseries.csv`, which counts from the first admission) | — | #33 |
 | `gw-crash` | `normal` | 180 `gw-kill 3`, 360 `gw-start 3` | #34 |
 | `redis-crash` | `normal` | 180 `redis-kill` (state lost), 360 `redis-start` | #35 |
 | `redis-cut` | `normal` | 180 `redis-down` (Toxiproxy), 360 `redis-up` | #35 |
@@ -79,7 +85,7 @@ Per run, in `results/<run>/`:
 | `by_node.csv` | one per (gateway, tenant): e.g. the sides of a partition |
 | `timeseries.csv` | one per (second, tenant): for plots |
 | `faults.csv` | one per fault, with recovery time |
-| `meta.json`, `loadgen-summary.txt` | settings, trace hash, commit, host; the loadgen summary |
+| `meta.json`, `loadgen-summary.txt` | settings (B's Δ as `sync_interval`), trace hash, commit, host; for B also the sync loop over the replay (`sync_rounds_per_s`, about N/Δ; `sync_p50_s`, `sync_p99_s`; `sync_fallbacks`, switches into the fixed-share fallback over the containers' life); the loadgen summary |
 
 ### Overshoot and false rejections: shadow buckets
 
@@ -147,5 +153,5 @@ python3 -m unittest discover -s experiments -p 'test_*.py'
   apply, or latency differences are noise.
 - Fault offsets are wall seconds from the start of the replay; `deploy/fault.sh` usually fires
   them 0.1–0.4 s late, and `faults.csv` has the real times.
-- Strategy B's sync interval Δ has no environment variable yet. The Δ sweep (#37) needs one
-  passed through `deploy/gen-gateways.sh`.
+- `meta.json` records B's Δ (`sync_interval`) since #37; earlier runs have no such field and all
+  used the default, 100 ms. `summary.csv` has no Δ column: sweeps tag their runs (`d<ms>ms`).

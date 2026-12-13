@@ -1,0 +1,40 @@
+# Token-budget alerts (#44): fire when a tenant's token use nears or passes its quota, cluster-wide.
+# Loaded by both Prometheus setups: the local Compose cluster (deploy/prometheus/prometheus.yml) and
+# the EC2 one (deploy/aws/remote/prometheus.yml). Firing alerts show on Prometheus's /alerts page and
+# as the ALERTS series; experiments/aws/run.sh records them per run. Tests: token-budget.test.yml.
+#
+# Tokens used in the last 60 s, summed over every gateway, against the tenant's tpm:
+#   TenantNearTokenBudget  >= 90 % of tpm for 10 s: the tenant is about to be rate-limited.
+#   TenantOverTokenBudget  > 2 x tpm: more than any correct limiter allows. A token bucket admits at
+#                          most burst + tpm in 60 s, and burst defaults to tpm (config/tenants.go);
+#                          no metric exports burst, so raise the factor here if a tenant sets one.
+#                          This is the overshoot alarm.
+
+groups:
+  - name: tokengate-token-budget
+    interval: 5s
+    rules:
+      - record: tenant:tokengate_tokens_used:increase60s
+        expr: sum by (tenant) (increase(tokengate_tokens_used_total[60s]))
+
+      - record: tenant:tokengate_tenant_quota_tpm:max
+        expr: max by (tenant) (tokengate_tenant_quota_tpm)
+
+      - alert: TenantNearTokenBudget
+        expr: |
+          tenant:tokengate_tokens_used:increase60s
+            >= on (tenant) (0.9 * tenant:tokengate_tenant_quota_tpm:max)
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.tenant }} used at least 90 % of its token quota in the last 60 s"
+
+      - alert: TenantOverTokenBudget
+        expr: |
+          tenant:tokengate_tokens_used:increase60s
+            > on (tenant) (2 * tenant:tokengate_tenant_quota_tpm:max)
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.tenant }} used more than burst + tpm tokens in the last 60 s: the limiter let it overshoot"

@@ -1,0 +1,7 @@
+# Terraform state holds the cluster's IDs and IPs; it stays on the machine that ran up.sh.
+.terraform/
+terraform.tfstate
+terraform.tfstate.*
+crash.log
+# SSH host keys pinned by lib.sh
+.known_hosts

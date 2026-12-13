@@ -1,0 +1,23 @@
+# deploy/prometheus/prometheus.yml for the EC2 cluster (#44): the same scrape settings, but the
+# targets are private IPs, so node="gw-i" comes from each target's labels in targets/gateways.json
+# (written by deploy/aws/setup.sh) instead of from the address.
+
+global:
+  scrape_interval: 1s
+  scrape_timeout: 1s
+  evaluation_interval: 1s
+
+# Token-budget alerts (#44), the same file as the local cluster's (deploy/prometheus/rules/).
+rule_files:
+  - /etc/prometheus/rules/token-budget.yml
+
+scrape_configs:
+  - job_name: gateway
+    metrics_path: /metrics
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/*.json]
+        refresh_interval: 5s
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
