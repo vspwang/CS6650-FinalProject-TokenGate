@@ -63,6 +63,7 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/targets:/etc/prometheus/targets:ro # a directory, so file replacements are seen
+      - ./prometheus/rules:/etc/prometheus/rules:ro # token-budget alerts (#44)
       - prometheus-data:/prometheus # kept by `down`, wiped by `down -v`
     ports:
       - "9090:9090"

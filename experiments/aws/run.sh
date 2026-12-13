@@ -101,6 +101,22 @@ all() { # all <command for host i, with {i} and {ip}>: on every gateway host 0..
 replay="$here/raw/replay-${START}-${DURATION}-seed${SEED}.csv"
 [ -f "$replay" ] || { echo "no $replay: rerun deploy/aws/setup.sh with SCENARIOS=$scenario" >&2; exit 2; }
 
+# #44 "Budget alert on before launch": the token-budget alerts (deploy/prometheus/rules/
+# token-budget.yml) must be loaded and healthy in Prometheus before the run starts.
+alert_rules=$(curl -s "http://$INFRA_IP:9090/api/v1/rules?type=alert" | python3 -c '
+import json, sys
+groups = json.load(sys.stdin)["data"]["groups"]
+rules = {r["name"]: r["health"] for g in groups if g["name"] == "tokengate-token-budget" for r in g["rules"]}
+want = ("TenantNearTokenBudget", "TenantOverTokenBudget")
+bad = [n for n in want if rules.get(n) not in ("ok", "unknown")]
+print(json.dumps(sorted(rules)) if not bad else "", end="")
+sys.exit(1 if bad else 0)') || alert_rules=""
+if [ -z "$alert_rules" ]; then
+  echo "token-budget alerts are not loaded in Prometheus ($INFRA_IP:9090/alerts): rerun deploy/aws/setup.sh" >&2
+  exit 2
+fi
+log "token-budget alerts on: $alert_rules"
+
 # 2. Fresh cluster: stop every gateway (those above N too), empty Redis, start gw-1..N.
 nodes="gw-1"
 for ((i = 2; i <= N; i++)); do nodes+=",gw-$i"; done
@@ -159,6 +175,18 @@ if [ "$strategy" = sync ]; then
   sync_p50=$(prom_q "$(sq 0.50)")
   sync_p99=$(prom_q "$(sq 0.99)")
 fi
+# Token-budget alerts that fired during the replay: seconds firing, per alert and tenant. Prometheus
+# writes an ALERTS sample per firing alert at every evaluation of the group (every 5 s).
+token_alerts=$(curl -s --get "http://$INFRA_IP:9090/api/v1/query" --data-urlencode \
+  "query=sum by (alertname, tenant) (count_over_time(ALERTS{alertstate=\"firing\",alertname=~\"Tenant.*TokenBudget\"}[${window}s]))" |
+  python3 -c '
+import json, sys
+out = {}
+for r in json.load(sys.stdin)["data"]["result"]:
+    m = r["metric"]
+    out.setdefault(m["alertname"], {})[m.get("tenant", "")] = int(float(r["value"][1])) * 5
+print(json.dumps(out, sort_keys=True))' 2>/dev/null) || token_alerts=null
+log "token-budget alerts fired (seconds): $token_alerts"
 
 # 6. Gateway request logs and container logs (Docker timestamps).
 log "collecting logs"
@@ -219,7 +247,9 @@ cat >"$out/meta.json" <<EOF
     "instance_type": "$INSTANCE_TYPE",
     "azs": {$azs},
     "clock_offsets_ms": {$clocks},
-    "budget": ${BUDGET_JSON:-null}
+    "budget": ${BUDGET_JSON:-null},
+    "token_alert_rules": $alert_rules,
+    "token_alerts_fired_s": ${token_alerts:-null}
   }
 }
 EOF

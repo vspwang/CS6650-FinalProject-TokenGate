@@ -1,0 +1,83 @@
+# Unit tests for token-budget.yml. Run:
+#   docker run --rm -v "$PWD/deploy/prometheus/rules:/r:ro" --entrypoint promtool \
+#     prom/prometheus:v3.16.0 test rules /r/token-budget.test.yml
+
+rule_files: [token-budget.yml]
+evaluation_interval: 5s
+
+tests:
+  # Three tenants on two gateways, 1 s scrapes, for 3 min:
+  #   tenant-small  tpm 2,000:  2 x 18 tokens/s = 2,160 tokens/min -> near (>= 1,800), not over
+  #   tenant-large  tpm 60,000: 2 x 1,050/s     = 126,000/min      -> over (> 120,000) and near
+  #   tenant-medium tpm 10,000: 2 x 40/s        = 4,800/min        -> neither
+  - interval: 1s
+    input_series:
+      - series: 'tokengate_tokens_used_total{tenant="tenant-small",kind="output",instance="gw-1:8080"}'
+        values: '0+18x180'
+      - series: 'tokengate_tokens_used_total{tenant="tenant-small",kind="output",instance="gw-2:8080"}'
+        values: '0+18x180'
+      - series: 'tokengate_tokens_used_total{tenant="tenant-large",kind="output",instance="gw-1:8080"}'
+        values: '0+1050x180'
+      - series: 'tokengate_tokens_used_total{tenant="tenant-large",kind="output",instance="gw-2:8080"}'
+        values: '0+1050x180'
+      - series: 'tokengate_tokens_used_total{tenant="tenant-medium",kind="output",instance="gw-1:8080"}'
+        values: '0+40x180'
+      - series: 'tokengate_tokens_used_total{tenant="tenant-medium",kind="output",instance="gw-2:8080"}'
+        values: '0+40x180'
+      # Every gateway exports every tenant's quota.
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-small",instance="gw-1:8080"}'
+        values: '2000x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-small",instance="gw-2:8080"}'
+        values: '2000x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-large",instance="gw-1:8080"}'
+        values: '60000x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-large",instance="gw-2:8080"}'
+        values: '60000x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-medium",instance="gw-1:8080"}'
+        values: '10000x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-medium",instance="gw-2:8080"}'
+        values: '10000x180'
+
+    promql_expr_test:
+      - expr: round(tenant:tokengate_tokens_used:increase60s)
+        eval_time: 120s
+        exp_samples:
+          - labels: '{tenant="tenant-small"}'
+            value: 2160
+          - labels: '{tenant="tenant-large"}'
+            value: 126000
+          - labels: '{tenant="tenant-medium"}'
+            value: 4800
+
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: TenantNearTokenBudget
+        exp_alerts:
+          - exp_labels: {severity: warning, tenant: tenant-small}
+            exp_annotations: {summary: "tenant-small used at least 90 % of its token quota in the last 60 s"}
+          - exp_labels: {severity: warning, tenant: tenant-large}
+            exp_annotations: {summary: "tenant-large used at least 90 % of its token quota in the last 60 s"}
+      - eval_time: 120s
+        alertname: TenantOverTokenBudget
+        exp_alerts:
+          - exp_labels: {severity: critical, tenant: tenant-large}
+            exp_annotations: {summary: "tenant-large used more than burst + tpm tokens in the last 60 s: the limiter let it overshoot"}
+      # "for: 10s": not yet firing right after the window first passes 90 %.
+      - eval_time: 5s
+        alertname: TenantNearTokenBudget
+        exp_alerts: []
+
+  # Nothing used: no alerts.
+  - interval: 1s
+    input_series:
+      - series: 'tokengate_tokens_used_total{tenant="tenant-small",kind="output",instance="gw-1:8080"}'
+        values: '0x180'
+      - series: 'tokengate_tenant_quota_tpm{tenant="tenant-small",instance="gw-1:8080"}'
+        values: '2000x180'
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: TenantNearTokenBudget
+        exp_alerts: []
+      - eval_time: 120s
+        alertname: TenantOverTokenBudget
+        exp_alerts: []

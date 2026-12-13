@@ -7,6 +7,10 @@ global:
   scrape_timeout: 1s
   evaluation_interval: 1s
 
+# Token-budget alerts (#44), the same file as the local cluster's (deploy/prometheus/rules/).
+rule_files:
+  - /etc/prometheus/rules/token-budget.yml
+
 scrape_configs:
   - job_name: gateway
     metrics_path: /metrics

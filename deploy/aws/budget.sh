@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The #44 budget alert: an AWS Budget that emails before the lab's money runs out. up.sh refuses
-# to launch without one ("Budget alert on before launch").
+# Optional AWS spending alert: an AWS Budget that emails before the lab's money runs out. up.sh warns
+# without one. (Not #44's "budget alert": that is the token-budget alert, deploy/prometheus/rules/.)
 #
 # Usage: BUDGET_EMAIL=you@example.edu ./deploy/aws/budget.sh create
 #        ./deploy/aws/budget.sh status      # exit 1 if there is no usable alert

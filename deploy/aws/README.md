@@ -35,7 +35,7 @@ About **$0.55/h** for the 7 hosts (on-demand price, public IPv4 and 12 GB gp3 ea
 
 | Guard | What |
 |---|---|
-| **Budget alert** (`budget.sh`) | Required: `up.sh` refuses to launch without it. A monthly cost budget, `tokengate-p44-ec2`, set to this month's spend so far + $10, with **credits excluded** (Learner Lab pays with credits, so a budget that counts them reads ~$0 and never fires). Emails at 50 / 80 / 100 % actual and 100 % forecast. Billing data lags by hours, so it is the backstop for the guards below, which act at once. Each run's `meta.json` records it (`aws.budget`) |
+| AWS spending alert (`budget.sh`, optional) | A monthly AWS cost budget, `tokengate-p44-ec2`, set to this month's spend so far + $10, with **credits excluded** (Learner Lab pays with credits, so a budget that counts them reads ~$0 and never fires). Emails at 50 / 80 / 100 % actual and 100 % forecast; billing data lags by hours. `up.sh` warns without one. Each run's `meta.json` records it (`aws.budget`) |
 | TTL on every host | Powers off, and so **terminates**, 230 min after each boot (`TTL_MINUTES`). `./deploy/aws/ttl.sh` shows the times; `./deploy/aws/ttl.sh 60` resets them all to 60 min from now |
 | `run.sh` cost cap | Refuses a run that would take the cluster's estimated spend past `COST_CAP_USD` (default $9) |
 | `down.sh` | `terraform destroy`, then fails if any instance or volume tagged `Project=tokengate-p44` is left |
@@ -44,13 +44,29 @@ About **$0.55/h** for the 7 hosts (on-demand price, public IPv4 and 12 GB gp3 ea
 `./deploy/aws/cost.sh` estimates this cluster's spend so far. For the real total use the lab's
 "Used $X of $50" and `./deploy/aws/budget.sh status`.
 
+## Token-budget alerts
+
+#44's "budget alert" is a **token** budget alert: Prometheus on `infra` evaluates
+[`../prometheus/rules/token-budget.yml`](../prometheus/rules/token-budget.yml), the same rules as
+the local cluster, every 5 s:
+
+| Alert | Fires when, per tenant, cluster-wide |
+|---|---|
+| `TenantNearTokenBudget` (warning) | Tokens used in the last 60 s ≥ 90 % of `tpm`, for 10 s |
+| `TenantOverTokenBudget` (critical) | Tokens used in the last 60 s > 2 × `tpm` = `burst + tpm`, more than any correct limiter admits: overshoot |
+
+`experiments/aws/run.sh` refuses to start a run unless both are loaded and healthy ("on before
+launch"), and records in `meta.json` the rules (`aws.token_alert_rules`) and how many seconds each
+fired per tenant (`aws.token_alerts_fired_s`). See them live with
+`./deploy/aws/ssh.sh -L 9090:localhost:9090 infra`, then `localhost:9090/alerts`.
+
 ## Run
 
 Needs the AWS CLI, Terraform, jq, Docker, Go and Python 3 on the laptop.
 
 1. Start the Learner Lab session and paste *AWS Details → AWS CLI* into `~/.aws/credentials`
    (it expires with the session).
-2. Turn the budget alert on (once a month is enough; it stays until deleted):
+2. Optional: turn on an AWS spending alert (it stays until deleted):
    ```bash
    BUDGET_EMAIL=you@example.edu ./deploy/aws/budget.sh create
    ```
@@ -109,7 +125,7 @@ EC2 `none` run, not the local #28 baseline.
 | `user-data.sh` | Installs Docker, tmux, rsync; the TTL service | every host, at boot |
 | `lib.sh` | Shared: SSH options, hosts from `describe-instances`, $/h estimate | laptop |
 | `up.sh`, `setup.sh`, `down.sh` | Create, prepare, destroy | laptop |
-| `budget.sh` | Create, check (`status`) or delete the budget alert | laptop |
+| `budget.sh` | Create, check (`status`) or delete the optional AWS spending alert | laptop |
 | `ssh.sh`, `ttl.sh`, `cost.sh` | SSH by role, power-off timer, spend estimate | laptop |
 | `remote/infra.sh` | Start Redis, Toxiproxy, Prometheus; `reset-redis` between runs | infra |
 | `remote/gateway.sh` | Start or stop the gateway and its worker; clear its log | gw-i |

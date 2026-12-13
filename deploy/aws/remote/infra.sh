@@ -2,7 +2,8 @@
 # Infra host (#44): Redis, Toxiproxy and Prometheus on the host network.
 #   Redis       127.0.0.1:6380, no persistence (each reset starts empty)
 #   Toxiproxy   :6379 -> Redis (gateways use REDIS_ADDR=<infra>:6379, as toxiproxy:6379 locally); API :8474
-#   Prometheus  :9090, scrapes targets/gateways.json (written by deploy/aws/setup.sh)
+#   Prometheus  :9090, scrapes targets/gateways.json (written by deploy/aws/setup.sh); evaluates
+#               the token-budget alerts in rules/token-budget.yml
 #
 # Usage: ~/tokengate/infra.sh start | reset-redis
 set -euo pipefail
@@ -19,6 +20,7 @@ case ${1:-} in
     docker run -d --name prometheus --network host --restart unless-stopped \
       -v "$PWD/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
       -v "$PWD/targets:/etc/prometheus/targets:ro" \
+      -v "$PWD/rules:/etc/prometheus/rules:ro" \
       prom/prometheus:v3.16.0 >/dev/null
     ;;
   reset-redis)
