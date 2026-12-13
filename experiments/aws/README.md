@@ -60,7 +60,8 @@ two clusters cost about $1.65 in all.
   new one.
 - **A pays the most for its network hop, and less on EC2 than locally**: Reserve P50 0.53 ms
   against 0.83 ms, and 0.54 ms added to each request's TTFT against 0.96 ms, even though 3 of 5
-  gateways reach Redis across AZs. B (local bucket, background sync) and C (local lease) add
+  gateways reach Redis across AZs. B (local bucket, background sync) and C (local holder shares;
+  a `take` only when a gateway is short) add
   about nothing in either place.
 - **The request path is faster on EC2 even without a limiter**: gateway TTFT P50 0.44 ms on EC2
   against 1.03 ms locally, and gateway total P99 roughly halves for every strategy (A 17 against

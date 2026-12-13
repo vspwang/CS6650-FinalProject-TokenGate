@@ -29,7 +29,8 @@ mean (min–max) when they differ. "No fault" = #32's runs of the same strategy 
   gw-5, tenant-small on gw-2 only). The 16.7 extra false rejections are split evenly between them
   (8.3 each); tenant-medium was served 84.7 of 93 requests, against 93 with no fault. After the
   restart, gw-3's shares wait out the 2.2 s quarantine and then refill from empty (60 s to full),
-  which overlaps the burst at ~379 s: +8.3 false rejections, all tenant-large (15 vs 7.3).
+  which overlaps the burst at ~379 s: +8.3 false rejections, almost all tenant-large (15 vs 7.3;
+  tenant-medium 3 vs 2.3).
 - **A and B don't notice.** A's state is all in Redis; B's shares are recomputed from the shared
   balance at every sync (100 ms), so the 4 live nodes keep admitting what the bucket allows. B's
   only overshoot is the one it has with no fault (tenant-large at t ≈ 498 s, see #32).
@@ -38,7 +39,8 @@ mean (min–max) when they differ. "No fault" = #32's runs of the same strategy 
   quiet moment (~0.3k tokens/s) and the first sync is 100 ms later, so it did not show. A restart in
   the middle of a burst could still add up to one share (12,000 tokens for tenant-large); not tested.
 - **Detection (C).** All 4 peers marked gw-3 dead 5.2–6.1 s after the kill (memberlist, LAN
-  preset; docs/gossip.md says 5–8 s) and saw it rejoin 0.09–0.13 s after `docker start`. Until
+  preset; docs/gossip.md says 5–8 s) and saw it rejoin 0.08–0.18 s after `docker start` (the first
+  peer within 0.13 s). Until
   then a peer that asks gw-3 first loses one 10 ms `take` attempt. It costs latency, not admissions:
   C's gateway TTFT P99 was 9.8–10.7 ms, as with no fault (9.3–11.2 ms).
 - **No client errors at TIME_SCALE=0.** Mock workers don't sleep, so a request lasts a few ms and

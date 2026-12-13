@@ -100,5 +100,6 @@ per-request logs of all gateways. Alongside it we track false rejections (reques
 while the tenant still had quota), the latency each strategy adds on top of a no-limiter
 baseline (P50 and P99), throughput, and how long the cluster takes to recover after a fault.
 
-Each strategy runs under normal load, a single-tenant spike, a gateway crash, a Redis crash
-and a network partition, plus sweeps over the sync interval Δ and the cluster size.
+Each strategy runs under normal load, a single-tenant spike, a gateway crash and a network
+partition, plus a sweep over the cluster size. A and B also run under a Redis crash (C doesn't
+use Redis), and B under a sweep of its sync interval Δ.
