@@ -2,7 +2,7 @@
 // Nothing is shared between nodes, so with N gateways each tenant effectively gets N times
 // its quota. It exists for local testing, the gateway's own tests and as a baseline.
 //
-// TODO(team): issue #12 calls this --limiter=memory; the plan says stub. Pick one name.
+// The gateway selects it with --limiter=memory, and the metrics label it "stub".
 package stub
 
 import (

@@ -6,8 +6,6 @@ a worker directly, and lets us swap the mock for a real model without touching t
 This page describes what a client sends, what comes back, and what the gateway changes on the
 way through. It also defines the per-request log line the overshoot analysis reads.
 
-Anything marked *draft* is what the code will do for now and can still change if the team wants.
-
 ## Request
 
 ```http
@@ -33,7 +31,7 @@ Before forwarding, the gateway changes two things in the body:
 - **`max_tokens`** is set to the value it actually reserved for. If the client didn't send one,
   that is the tenant's `max_tokens`, falling back to `defaults.max_tokens`. A larger value is
   lowered to the tenant's limit. The worker therefore never generates more than was reserved.
-  *Draft:* `max_completion_tokens` is treated as a synonym, and a value ≤ 0 is rejected with 400.
+  `max_completion_tokens` is treated as a synonym, and a value ≤ 0 is rejected with 400.
 - **`stream_options.include_usage`** is forced to `true` on streaming requests. Without it
   neither OpenAI nor Ollama sends token counts in a stream (we checked on Ollama 0.40.17), and
   the gateway couldn't reconcile.
@@ -90,8 +88,7 @@ with `usage` at the top level:
 }
 ```
 
-The experiments only use streaming. The mock worker will support non-streaming too, but it
-comes second.
+The gateway and the mock worker both support it, though the experiments only use streaming.
 
 ## Errors
 
@@ -158,8 +155,8 @@ What to use:
   so the load generator should send about 4 × that many characters of text. The estimate then
   matches the mock's count, and estimate error stays out of the overshoot numbers.
 
-*Draft:* a real tokenizer would fix JSON and Chinese, but it means a new dependency and work on
-every request. For this project characters / 4 is good enough.
+A real tokenizer would fix JSON and Chinese, but it means a new dependency and work on every
+request. For this project characters / 4 is good enough.
 
 ## Mock worker extras
 
@@ -213,5 +210,5 @@ stops before any of that is known, so those fields are 0. A `worker_error` reque
 and is still reconciled, from the estimate since no usage came back. A fail-open request has
 `reserved` 0 but real `actual_*` values, because it used capacity the limiter never saw.
 
-*Draft:* when the stream breaks, the estimate is `input_est` plus the number of content chunks
+When the stream breaks, the estimate is `input_est` plus the number of content chunks
 already streamed (the mock sends one token per chunk; for Ollama it's close).
