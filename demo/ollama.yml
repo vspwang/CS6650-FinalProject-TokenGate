@@ -1,0 +1,18 @@
+# Points the gateways at Ollama on the host instead of the mock workers (#13).
+# Ollama runs outside Docker so it can use the Mac's GPU.
+#
+#   LIMITER=redis ./deploy/cluster.sh 3 -f demo/ollama.yml up -d --build
+#
+# Only gw-1..gw-3: use it with N = 3. The mock workers still start, but nothing calls them.
+
+x-ollama: &ollama
+  environment:
+    WORKERS: http://host.docker.internal:11434
+    PROMPT_OVERHEAD: "29" # Qwen's chat template, see "How much is reserved" in docs/api.md
+  extra_hosts:
+    - host.docker.internal:host-gateway # Docker Desktop has it already; this is for Linux
+
+services:
+  gw-1: *ollama
+  gw-2: *ollama
+  gw-3: *ollama
