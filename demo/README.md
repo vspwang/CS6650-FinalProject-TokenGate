@@ -64,5 +64,12 @@ The requests are spread over all three gateways. They still share one quota beca
 strategy A keeps the bucket in Redis. Ollama counted 37 prompt tokens, and the gateway
 estimated 8 + 29 = 37.
 
-The Grafana dashboard at http://localhost:3000 shows the same run as admitted and rejected
-rates per tenant.
+The Grafana dashboard at http://localhost:3000 shows the same thing over time. This is after
+three runs in a row:
+
+![Grafana after three demo runs](grafana.png)
+
+In "Reservation accounting", reserved and refunded almost overlap and used stays near zero:
+each request held 549 tokens and gave nearly all of them back when it finished. The
+tenant-small panel peaks above its 2,000 quota line only because it turns a 30 s window
+into a per-minute rate. At most three requests, 1,647 tokens, were ever reserved at once.
