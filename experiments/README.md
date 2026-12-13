@@ -16,6 +16,7 @@ Experiment runner, overshoot analysis from merged gateway logs, and plots (#28, 
 | [`spike/`](spike/) | Single-tenant spike: A, B, C, against #32 as the control group; per-phase analysis (#33) |
 | [`redis_crash/`](redis_crash/) | Redis crash: A closed / A open / B fallback (#35) |
 | [`gw_crash/`](gw_crash/) | Gateway crash: A, B, C with gw-3 killed and restarted (#34) |
+| [`partition_ab/`](partition_ab/) | Network partition for A and B; C's runs are in `limiter/gossip/tools/run36` (#36) |
 | [`sweeps/`](sweeps/) | Sweeps: B's sync interval Δ, and cluster size N for A, B, C (#37) |
 | [`aws/`](aws/) | #32's near-quota runs again on EC2, gateways across three availability zones, compared with the local cluster (#44). Cluster: [`deploy/aws/`](../deploy/aws/README.md) |
 | [`preliminary/`](preliminary/) | Pre-build measurements: BurstGPT stats, Ollama bench, estimate error |
