@@ -1,44 +1,31 @@
 # Demo with a real model
 
-The experiments run against the mock worker. This shows the same cluster in front of a real
-model: three gateways with strategy A, and Ollama serving qwen2.5:0.5b on the host. Ollama
-runs outside Docker so it can use the Mac's GPU, and the gateways reach it at
-`host.docker.internal:11434`.
+The same cluster as the experiments, but in front of Ollama serving qwen2.5:0.5b instead of
+the mock workers: three gateways, strategy A. Ollama runs on the host so it can use the
+Mac's GPU.
 
-You need Docker, `curl`, `jq` and Ollama with the model pulled:
-
-```bash
-ollama pull qwen2.5:0.5b
-```
-
-```bash
-ollama serve
-```
-
-Then, from the repo root:
+Needs Docker, `curl`, `jq`, and Ollama running with the model pulled
+(`ollama pull qwen2.5:0.5b`, then `ollama serve`). From the repo root:
 
 ```bash
 ./demo/run.sh
 ```
 
-It starts the cluster with `demo/ollama.yml` on top of the usual Compose files and waits for
-enter between steps, so you can talk through each one. With the cluster already up, run
-`SKIP_UP=1 ./demo/run.sh` instead. To stop it, use `./deploy/cluster.sh 3 down`.
+It starts the cluster and pauses between steps. If the cluster is already up, use
+`SKIP_UP=1 ./demo/run.sh`. Stop it with `./deploy/cluster.sh 3 down`.
 
-`ollama.yml` only changes the gateways' `WORKERS` and sets `--prompt-overhead 29` for
-Qwen's chat template (see "How much is reserved" in `docs/api.md`). It covers gw-1 to gw-3,
-so use it with 3 gateways.
+`ollama.yml` points gw-1 to gw-3 at the host's Ollama and sets `--prompt-overhead 29` for
+Qwen's chat template (see "How much is reserved" in `docs/api.md`).
 
 ## What it shows
 
-1. A streamed answer from tenant-large, printed as it arrives.
-2. Six requests at once from tenant-small (2,000 TPM). Each reserves 549 tokens: 8 for the
-   prompt, 29 for the template and 512 for `max_tokens`. Three fit, the other three get 429.
-   Which three is down to timing.
-3. Two seconds later one more request gets through. The answers used about 40 tokens each,
-   and Reconcile gave the rest back right away instead of holding it for a minute.
+1. A streamed answer from tenant-large.
+2. Six requests at once from tenant-small (2,000 TPM). Each reserves 549 tokens (8 prompt +
+   29 template + 512 `max_tokens`), so three fit and three get 429.
+3. Two seconds later another request gets through: each answer used about 40 tokens, and
+   Reconcile returned the rest right away.
 
-At the end it prints the gateways' log lines for tenant-small. A run on an M-series Mac:
+A run on an M-series Mac, ending with the gateways' log lines:
 
 ```
   request 1  200  Red
@@ -60,16 +47,13 @@ At the end it prints the gateways' log lines for tenant-small. A run on an M-ser
   gw-1  admitted             549      39
 ```
 
-The requests are spread over all three gateways. They still share one quota because
-strategy A keeps the bucket in Redis. Ollama counted 37 prompt tokens, and the gateway
-estimated 8 + 29 = 37.
+The requests land on all three gateways but share one quota, since A keeps it in Redis. The
+prompt estimate (8 + 29 = 37) matched Ollama's count exactly.
 
-The Grafana dashboard at http://localhost:3000 shows the same thing over time. This is after
-three runs in a row:
+Grafana after three runs:
 
 ![Grafana after three demo runs](grafana.png)
 
-In "Reservation accounting", reserved and refunded almost overlap and used stays near zero:
-each request held 549 tokens and gave nearly all of them back when it finished. The
-tenant-small panel peaks above its 2,000 quota line only because it turns a 30 s window
-into a per-minute rate. At most three requests, 1,647 tokens, were ever reserved at once.
+In "Reservation accounting", reserved and refunded nearly overlap and used stays close to
+zero. The tenant-small panel goes above its quota line only because it scales a 30 s window
+up to a per-minute rate; at most 1,647 tokens were reserved at once.
