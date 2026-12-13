@@ -6,3 +6,6 @@ Design notes and contracts.
 - [`api.md`](api.md): the API shared by the gateway, the mock worker and Ollama, plus the per-request log format (#3)
 - [`metrics.md`](metrics.md): Prometheus metric names and labels (#5)
 - [`gossip.md`](gossip.md): Strategy C design (#19)
+
+Elsewhere: [`../demo/`](../demo/) runs the cluster in front of Ollama, and
+[`../experiments/`](../experiments/) has the experiment runner and the results.

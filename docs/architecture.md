@@ -32,8 +32,9 @@ directly.
 A client sends an OpenAI-style `POST /v1/chat/completions` with an `X-Tenant-ID` header.
 
 The gateway first checks the tenant against `config/tenants.yaml` and returns 401 if it is
-unknown. It then estimates the prompt size (characters / 4 for now) and settles on a
-`max_tokens`: the client's value, or the tenant's default, never more than the tenant's cap. It
+unknown. It then estimates the prompt size (characters / 4, plus the chat template's tokens)
+and settles on a `max_tokens`: the client's value, or the tenant's default, never more than the
+tenant's cap. It
 writes that value back into the request body, so the worker can't produce more than was paid
 for.
 

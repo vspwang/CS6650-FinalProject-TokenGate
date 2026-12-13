@@ -53,7 +53,7 @@ func readRequest(w http.ResponseWriter, r *http.Request, t config.Tenant) ([]byt
 		}
 	}
 
-	// TODO(team): max_completion_tokens is accepted as a synonym of max_tokens (draft).
+	// max_completion_tokens, OpenAI's newer name for it, is accepted as a synonym of max_tokens.
 	req.maxTokens = t.MaxTokens
 	for _, key := range []string{"max_tokens", "max_completion_tokens"} {
 		v, ok := body[key]

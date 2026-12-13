@@ -200,8 +200,8 @@ func (g *Gateway) chat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 5. What was actually used. Without the worker's usage chunk (client hung up, worker
-	// died), fall back to our own estimate.
-	// TODO(team): draft rule for a broken stream: input_est + content chunks streamed so far.
+	// died), fall back to our own estimate: input_est plus one token per content chunk
+	// streamed so far. The mock sends one token per chunk, and Ollama is close to that.
 	source := "usage"
 	if out.usage != nil {
 		rec.ActualInput, rec.ActualOutput = out.usage.PromptTokens, out.usage.CompletionTokens
@@ -270,7 +270,8 @@ func (g *Gateway) observeLimiter(op string, start time.Time, ok bool, err error)
 	switch {
 	case err != nil:
 		result = "error"
-		// TODO(team): "unavailable" needs a sentinel error from the limiters to tell apart.
+		// Only timeouts are told apart; the limiters have no common "unreachable" error, so
+		// the "unavailable" reason is never reported.
 		reason := "other"
 		if errors.Is(err, context.DeadlineExceeded) {
 			reason = "timeout"

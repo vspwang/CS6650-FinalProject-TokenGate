@@ -1,6 +1,6 @@
 // Package limiter defines the interface every rate-limiting strategy implements.
 //
-// SHARED CONTRACT (draft v0). The gateway, the stub and strategies A/B/C all depend on
+// SHARED CONTRACT. The gateway, the stub and strategies A/B/C all depend on
 // this file. Do not change it without agreement from the whole team.
 package limiter
 
@@ -18,9 +18,6 @@ type Limiter interface {
 	Reconcile(ctx context.Context, tenant string, reserved, actual int64) error
 }
 
-// TODO(team): strategies that hold connections or goroutines (redis, gossip) need a way to
-// shut down. Proposal: also implement io.Closer; the gateway calls Close on exit if present.
-
-// TODO(team): constructors are not part of the contract yet. Proposal: each strategy package
-// exposes New(cfg *config.Config, ...) (limiter.Limiter, error) and cmd/gateway picks one
-// with --limiter.
+// Strategies that hold connections or goroutines also implement io.Closer; cmd/gateway calls
+// Close on shutdown. Each package has its own New(cfg *config.Config, ...), and
+// cmd/gateway/limiters.go picks one with --limiter.
